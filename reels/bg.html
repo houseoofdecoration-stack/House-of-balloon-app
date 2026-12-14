@@ -130,12 +130,14 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 <script>
 "use strict";
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+const EMBED=parent!==window&&location.search.includes('embed');
 const $=id=>document.getElementById(id),view=$('view'),vg=view.getContext('2d'),video=$('src');
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let file=null,photo=null,W=0,H=0,mode='brush',bg={type:'color',c:['#1b2150','#4a2a7a']},keep=true,strokes={},keys=[],track=null,busy=false,blob=null,seg=null,segMask=null;
 let frame,fg,paint,small,maskSmall,ranges=[],from=null,prevMask=null,prevT=-9;
 const asli=t=>!photo&&ranges.some(([a,b])=>t>=a-.02&&t<=b+.02);
 const msg=t=>$('msg').textContent=t;
+const tell=v=>{if(EMBED)parent.postMessage({hob:'busy',v},location.origin)};
 function fit(c,img,w,h){const iw=img.videoWidth||img.width,ih=img.videoHeight||img.height,s=Math.max(w/iw,h/ih);c.drawImage(img,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s)}
 async function person(){
   if(!window.SelfieSegmentation)throw new Error('Insaan pehchanne wala hissa load nahi hua. Internet check karke dobara kholein.');
@@ -288,7 +290,7 @@ function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b
   blob=null;$('out').hidden=$('save').hidden=$('drop').hidden=true;preview().then(()=>{if(mode==='person')msg('')});needMotion()}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(!busy)setMode(b.dataset.mode)});
 const once=(el,ev)=>new Promise((ok,no)=>{const t=setTimeout(no,8000);el.addEventListener(ev,()=>{clearTimeout(t);ok()},{once:true})});
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;msg('');
+async function load(f){if(!f||busy)return;msg('');
   try{photo=null;let w,h;
     if(f.type.startsWith('image')){photo=await createImageBitmap(f,{imageOrientation:'from-image'});w=photo.width;h=photo.height}
     else{video.src=URL.createObjectURL(f);await once(video,'loadeddata');w=video.videoWidth;h=video.videoHeight;
@@ -298,7 +300,8 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;msg(''
     frame.getContext('2d',{willReadFrequently:false});fg.getContext('2d',{willReadFrequently:false});
     strokes={};keys=[];track=null;blob=null;ranges=[];from=null;prevMask=null;$('rTo').disabled=true;$('rFrom').textContent='⏺ Yahan se asli';showRanges();$('keepRow').hidden=!!photo;maskSmall=mk(Math.round(W*384/Math.max(W,H)),Math.round(H*384/Math.max(W,H)));$('out').hidden=$('save').hidden=$('drop').hidden=true;$('timeRow').hidden=!!photo;$('work').hidden=false;setMode(mode);
   }catch(_){alert('Ye file nahi khuli. Dusri video (MP4) ya photo (JPG) chuno.')}
-};
+}
+$('file').onchange=e=>load(e.target.files[0]);
 $('time').oninput=()=>{if(busy)return;video.currentTime=+$('time').value};
 video.addEventListener('seeked',()=>preview());
 const at=e=>{const r=view.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
@@ -360,24 +363,35 @@ async function makeVideo(){
 }
 $('make').onclick=async()=>{
   if(!file||busy)return;
-  if(bg.type==='orig'){msg('Pehle step 3 mein naya background chuno.');return}
+  if(bg.type==='orig'){msg('Pehle naya background chuno.');return}
   if(mode==='brush'){const n=track?track.starts.length:1,left=Array.from({length:n},(_,i)=>i).filter(i=>!painted(i));
     if(left.length===n){msg('Pehle ungli se rango.');return}
     if(left.length&&!confirm(`${left.length} scene abhi rangne baaki hain, unmein purana background dikhega. Phir bhi banayein?`))return}
   if(mode==='color'&&!keys.length){msg('Pehle jo rang hatana hai us par tap karo.');return}
   prevMask=null;
-  busy=true;while(drawing)await new Promise(ok=>setTimeout(ok,30));
+  busy=true;tell(true);while(drawing)await new Promise(ok=>setTimeout(ok,30));
   $('make').disabled=$('file').disabled=true;$('out').hidden=$('save').hidden=$('drop').hidden=true;blob=null;msg('Ban raha hai…');
   let lock=null;try{lock=await navigator.wakeLock?.request('screen')}catch(_){}
   try{
     if(photo){frame.getContext('2d').drawImage(photo,0,0,W,H);const done=mk(W,H);await compose(done,0);blob=await new Promise(ok=>done.toBlob(ok,'image/jpeg',.93));msg('Photo taiyar ✔')}
     else{const r=await makeVideo();blob=r.blob;$('out').src=URL.createObjectURL(blob);$('out').hidden=false;msg('Video taiyar ✔'+(r.noSound?' (awaaz nahi jud paayi)':''))}
-    $('save').hidden=false;$('drop').hidden=!!photo;
+    if(EMBED){$('out').hidden=true;msg('Reel mein lag raha hai…');parent.postMessage({hob:'done',blob},location.origin)}
+    else{$('save').hidden=false;$('drop').hidden=!!photo}
   }catch(e){msg(e.message||'Kuch gadbad hui, dobara try karo.')}
-  finally{busy=false;$('make').disabled=$('file').disabled=false;try{await lock?.release()}catch(_){}}
+  finally{busy=false;tell(false);$('make').disabled=$('file').disabled=false;try{await lock?.release()}catch(_){}}
 };
 $('save').onclick=()=>{if(!blob)return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hob-bg-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.jpg');
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);msg('Save ho gaya ✔ Downloads mein dekho.')};
+// opened inside the Sajao step of Reels Maker: the clip comes from there and goes back there
+if(EMBED){
+  document.querySelector('body>a').hidden=document.querySelector('h1').hidden=$('file').parentNode.hidden=true;
+  document.body.style.padding='0';document.body.style.margin='0';
+  for(const b of document.querySelectorAll('.card>b'))b.textContent=b.textContent.replace('2. ','1. ').replace('3. ','2. ');
+  $('make').textContent='✅ Reel mein lagao';
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.hob==='load')load(e.data.file);else if(e.data&&e.data.hob==='applied')msg('Reel mein lag gaya ✔')});
+  new ResizeObserver(()=>parent.postMessage({hob:'height',h:Math.ceil(document.documentElement.getBoundingClientRect().height)},location.origin)).observe(document.body);
+  parent.postMessage({hob:'ready'},location.origin);
+}
 </script>
 </body>
 </html>
