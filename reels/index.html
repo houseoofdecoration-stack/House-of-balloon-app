@@ -283,7 +283,13 @@ function pick(box,label,opts,val,fn){const s=document.createElement('select');s.
   opts.forEach(([v,t])=>s.add(new Option(t,v)));s.value=val;s.onchange=()=>{if(!running)fn(s.value)};box.append(s)}
 let insertAt=null;
 const sec=v=>v.toFixed(1);
-function btn(box,text,fn,cls){const b=document.createElement('button');b.textContent=text;b.className=cls||'';b.onclick=()=>{if(!running)fn()};box.append(b);return b}
+// a preview must never leave the buttons dead: touching anything else stops it, and the tap still counts
+let previewing=false,tapStop=false,stopBtn=null;
+document.addEventListener('pointerdown',e=>{
+  if(!running)return;const c=e.target.closest&&e.target.closest('button,input,select,label,canvas');if(!c||c===stopBtn)return;
+  if(previewing){stopNow=true;tapStop=true}
+  else if(!c.closest('#steps'))alertLine('Thoda rukiye, video taiyar ho rahi hai…')},true);
+function btn(box,text,fn,cls){const b=document.createElement('button');b.textContent=text;b.className=cls||'';b.onclick=async()=>{if(running&&stopNow&&previewing)while(running)await new Promise(ok=>setTimeout(ok,20));if(!running)fn()};box.append(b);return b}
 function redraw(){renderList();draw(0)}
 function addHere(L,at){btn(L,'＋ Yahan photo/video jodo',()=>{insertAt=at;$('photos').click()},'add')}
 // one screen: cut anywhere, play each piece, cross out what is not wanted
@@ -487,7 +493,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261214-172148';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261214-213916';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -931,9 +937,11 @@ async function playHere(one,button){
   if(running){stopNow=true;return}
   oneClip=one;let from=0,to=null;
   if(one){for(let k=0;k<sel;k++)from+=len(photos[k]);to=from+len(photos[sel])}
-  button.textContent='⏹ Roko';
+  const label=button.textContent;button.textContent='⏹ Roko';stopBtn=button;tapStop=false;
   try{await run(false,{mirror:true,from,to,onEnd:error=>{if(error)alertLine(error)}})}
-  finally{oneClip=false;if(step===2)renderDeco()}
+  finally{oneClip=false;stopBtn=null;
+    // redrawing right now would swallow the tap that stopped the preview
+    if(tapStop){tapStop=false;button.textContent=label}else if(step===2)renderDeco()}
 }
 // read the made file the way Instagram would: one piece, full length
 async function checkMp4(file,secs){
@@ -963,7 +971,7 @@ async function finishFile(){
     $('msg').textContent=`Instagram wali file nahi ban paayi, isliye Save band hai. "Dobara theek karo" dabao. Wajah: ${e.message||e}`}
 }
 async function run(record,here={}){
-  if(running||!photos.length)return;stopPeek();running=true;ready();stopListening();
+  if(running||!photos.length)return;stopPeek();running=true;previewing=!record;ready();stopListening();
   stopNow=false;if(!here.mirror){$('out').hidden=$('save').hidden=$('fix').hidden=true;cv.scrollIntoView({block:'center',behavior:'smooth'})}
   const from=here.from||0;let failed='';
   let rec=null,chunks=[],src=null,hidden=false;
@@ -1009,7 +1017,7 @@ async function run(record,here={}){
           $('msg').textContent='Video taiyar ✔ (WebM format hai; Instagram na le to Chrome update karke dobara banao).'}}
     }else $('msg').textContent='Preview khatam. Theek lage to "Video banao" dabao.';
   }catch(err){failed=err.message||'Kuch gadbad hui, dobara try karo.';$('msg').textContent=failed}
-  finally{document.removeEventListener('visibilitychange',onHide);if(src)src.stop();photos.forEach(p=>{if(p.video){p.video.pause();if(p.node)p.node.disconnect()}});if(bus)bus.disconnect();running=false;ready();if(here.onEnd)here.onEnd(failed)}
+  finally{document.removeEventListener('visibilitychange',onHide);if(src)src.stop();photos.forEach(p=>{if(p.video){p.video.pause();if(p.node)p.node.disconnect()}});if(bus)bus.disconnect();running=false;previewing=false;ready();if(here.onEnd)here.onEnd(failed)}
 }
 $('prev').onclick=()=>run(false);
 $('make').onclick=()=>run(true);
@@ -1019,7 +1027,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261214-172148';
+const VER='20261214-213916';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1092,6 +1100,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 17:21</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 21:39</p>
 </body>
 </html>
