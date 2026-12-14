@@ -969,11 +969,29 @@ $('save').onclick=()=>{if(!blob)return;
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hob-reel-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// a new upload is picked up by itself; photos already chosen are never thrown away without asking
+const VER='20261214-153951';
+async function checkUpdate(){
+  let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
+  if(!v||v===VER)return;
+  const go=()=>location.replace('./?v='+encodeURIComponent(v));
+  let tried=null;try{tried=sessionStorage.getItem('hobUpd')}catch(_){}
+  if(!photos.length&&!running&&!musicFile&&!blob&&tried!==v){try{sessionStorage.setItem('hobUpd',v)}catch(_){return}go();return}
+  if($('upd'))return;
+  const b=document.createElement('button');b.id='upd';b.textContent='🔄 Naya update aaya hai, yahan dabao';
+  b.style.cssText='position:fixed;left:12px;right:12px;top:10px;z-index:99;padding:14px;border:0;border-radius:12px;background:#1b2150;color:#fff;font:600 16px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+  b.onclick=()=>{if(running){alertLine('Pehle reel ban jaane do.');return}if(!photos.length||confirm('Update karne par chuni hui photos dobara chunni padengi. Update karein?'))go()};
+  document.body.append(b);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
+checkUpdate();
 document.querySelectorAll('#steps button').forEach((b,i)=>b.onclick=()=>goStep(i+1));
 $('back').onclick=()=>goStep(step-1);$('next').onclick=()=>{if(!photos.length){alertLine('Pehle photo ya video chuno.');return}goStep(step+1)};
 goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 15:39</p>
 </body>
 </html>
