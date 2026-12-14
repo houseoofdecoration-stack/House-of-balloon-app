@@ -487,7 +487,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261214-162800';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261214-172148';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -1019,7 +1019,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261214-162800';
+const VER='20261214-172148';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1037,10 +1037,61 @@ setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
 checkUpdate();
 document.querySelectorAll('#steps button').forEach((b,i)=>b.onclick=()=>goStep(i+1));
 $('back').onclick=()=>goStep(step-1);$('next').onclick=()=>{if(!photos.length){alertLine('Pehle photo ya video chuno.');return}goStep(step+1)};
+// ---- Mera Template: the style of a liked reel is kept on this phone and put on new photos
+let tpls=[],tplOn=null;
+try{tpls=JSON.parse(localStorage.getItem('hobTpl')||'[]')}catch(_){}
+const copy=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+const PHOTO_KEYS=['secs','zoom','move','zspeed','dots'],ALL_KEYS=['fxName','steps','tr','match','sfx'];
+function tplStore(){try{localStorage.setItem('hobTpl',JSON.stringify(tpls));return true}catch(_){alertLine('Phone mein save nahi ho paaya.');return false}}
+function tplClip(p){const c={video:!!p.video};for(const k of ALL_KEYS)if(p[k]!==undefined)c[k]=copy(p[k]);
+  if(p.video){c.speed=p.speed||1;c.reverse=!!p.reverse;c.len=p.end-p.start}
+  else{for(const k of PHOTO_KEYS)if(p[k]!==undefined)c[k]=copy(p[k]);c.view=p.view}
+  return c}
+async function tplPut(p,c){
+  for(const k of ALL_KEYS){if(c[k]===undefined)delete p[k];else p[k]=copy(c[k])}
+  if(p.video){
+    if(c.video){p.speed=c.speed;p.end=Math.min(p.video.duration,p.start+c.len);
+      p.reverse=c.reverse;p.rev=null;if(p.reverse){try{await prepareReverse(p)}catch(e){p.reverse=false;alertLine(e.message)}}}
+  }else if(!c.video){
+    setView(p,c.view===undefined?50:c.view);
+    for(const k of PHOTO_KEYS){if(c[k]===undefined)delete p[k];else p[k]=copy(c[k])}
+    if(p.dots&&p.dots.length){p.fx=p.dots[0][0];p.fy=p.dots[0][1]}
+  }else if(p.steps)p.secs=p.steps.reduce((a,x)=>a+x.s,0);
+  thumbs.delete(p)}
+// more clips than the template has: its styles start again from the first
+async function tplApply(only){
+  const t=tplOn;if(!t)return;running=true;ready();
+  try{for(let i=0;i<photos.length;i++)if(!only||only.has(photos[i]))await tplPut(photos[i],t.clips[i%t.clips.length]);
+    $('custom').checked=t.custom}
+  finally{running=false;redraw()}}
+const tplBox=document.createElement('section');tplBox.dataset.step='1';document.querySelector('section[data-step="1"]').before(tplBox);
+const saveBox=document.createElement('div');saveBox.style.marginTop='10px';$('make').after(saveBox);
+function tplList(){
+  tplBox.textContent='';el(tplBox,'h2','⭐ Mera Template');
+  if(tplOn){el(tplBox,'p',`"${tplOn.name}" chuna hua hai ✔ Ab neeche nayi photos daaliye, phir Music aur Banao.`);
+    btn(tplBox,'✕ Template hatao',()=>{tplOn=null;tplList()});return}
+  if(!tpls.length){el(tplBox,'p','Abhi koi template nahi. Pasand ki reel sajakar Banao mein "Ye style save karo" dabaiye.');return}
+  tpls.forEach((t,i)=>{const row=el(tplBox,'div');row.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0';
+    const info=el(row,'div');info.style.flex='1';el(info,'b',t.name);el(info,'div',`${t.clips.length} clips · ${t.total} sec`).style.opacity='.7';
+    const use=btn(row,'Lagao',async()=>{tplOn=t;tplList();if(photos.length){await tplApply();alertLine('Template lag gaya ✔')}},'main');
+    const del=btn(row,'✕',()=>{if(confirm(`"${t.name}" template mitana hai?`)){tpls.splice(i,1);tplStore();tplList()}});
+    del.setAttribute('aria-label',t.name+' mitao');use.style.cssText=del.style.cssText='width:auto;margin:0;flex:none'})}
+function tplSave(open){
+  saveBox.textContent='';
+  if(!open){btn(saveBox,'⭐ Ye style save karo',()=>{if(!photos.length){alertLine('Pehle photo ya video chuno.');return}tplSave(true)},'main');return}
+  el(saveBox,'p','Template ka naam');const n=el(saveBox,'input');n.type='text';n.id='tplName';n.value=`Template ${tpls.length+1}`;n.setAttribute('aria-label','Template ka naam');
+  n.style.cssText='width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)';
+  btn(saveBox,'✔ Save karo',()=>{
+    tpls.push({name:n.value.trim()||`Template ${tpls.length+1}`,custom:$('custom').checked,total:Math.round(total()),clips:photos.map(tplClip)});
+    if(!tplStore()){tpls.pop();return}tplSave(false);tplList();el(saveBox,'p','Save ho gaya ✔ 1. Photo mein sabse upar milega.')},'main');
+  el(saveBox,'p','Effect, badlav, timing aur sound save honge. Photos aur gaana nahi.')}
+const addFiles=$('photos').onchange;
+$('photos').onchange=async e=>{const had=new Set(photos);await addFiles(e);if(tplOn)await tplApply(new Set(photos.filter(p=>!had.has(p))))};
+tplList();tplSave(false);
 goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 16:28</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 17:21</p>
 </body>
 </html>
