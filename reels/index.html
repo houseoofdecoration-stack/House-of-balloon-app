@@ -971,7 +971,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261214-155717';
+const VER='20261214-160758';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -993,6 +993,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 15:57</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 16:07</p>
 </body>
 </html>

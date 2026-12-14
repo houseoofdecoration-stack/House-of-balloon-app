@@ -38,6 +38,8 @@ p{margin:8px 0;font-size:14px}[hidden]{display:none!important}
 <div class="card">
 <canvas id="view"></canvas>
 <div id="timeRow"><p>Video mein aage-peeche dekho</p><input type="range" id="time" min="0" max="1" step="0.05" value="0" aria-label="Video ka samay"></div>
+<div id="keepRow"><p>Close-up ya koi hissa bilkul asli rakhna ho: slider wahan le jaayein, shuru aur khatam dabayein.</p>
+<div class="row"><button id="rFrom">⏺ Yahan se asli</button><button id="rTo" disabled>⏹ Yahan tak</button></div><div id="ranges" class="col"></div></div>
 <div id="brushTools" hidden><p><b style="display:inline">Decoration par ungli se rango.</b> Rangi jagah camera ke saath chalegi.</p>
 <div class="row"><button id="bKeep" class="on">Jo rangun wahi BACHE</button><button id="bErase">Jo rangun wo HATE</button></div>
 <p id="sceneInfo"></p><button id="nextScene" hidden>Agla bina-range scene ›</button>
@@ -131,7 +133,8 @@ const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.16754
 const $=id=>document.getElementById(id),view=$('view'),vg=view.getContext('2d'),video=$('src');
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let file=null,photo=null,W=0,H=0,mode='brush',bg={type:'color',c:['#1b2150','#4a2a7a']},keep=true,strokes={},keys=[],track=null,busy=false,blob=null,seg=null,segMask=null;
-let frame,fg,paint,small,maskSmall,lastT=0;
+let frame,fg,paint,small,maskSmall,ranges=[],from=null,prevMask=null,prevT=-9;
+const asli=t=>!photo&&ranges.some(([a,b])=>t>=a-.02&&t<=b+.02);
 const msg=t=>$('msg').textContent=t;
 function fit(c,img,w,h){const iw=img.videoWidth||img.width,ih=img.videoHeight||img.height,s=Math.max(w/iw,h/ih);c.drawImage(img,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s)}
 async function person(){
@@ -207,10 +210,27 @@ function paintMask(at){
   p.setTransform(1,0,0,1,0,0);
 }
 // half-sure parts of the person cutout are made fully kept or fully removed, so the old background does not shine through
-function firmMask(){
+// small loose pieces are leftovers of the old background, not the person
+function dropPieces(a,w,h){
+  const n=w*h,label=new Int32Array(n),sizes=[0],stack=new Int32Array(n);
+  for(let s=0;s<n;s++){if(label[s]||a[s*4+3]<100)continue;const id=sizes.length;let top=0,size=0;stack[top++]=s;label[s]=id;
+    while(top){const i=stack[--top];size++;const x=i%w;
+      for(const j of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<n&&!label[j]&&a[j*4+3]>=100){label[j]=id;stack[top++]=j}}
+    sizes.push(size)}
+  const biggest=Math.max(...sizes),keepFrom=Math.max(n*.025,biggest*.12);
+  for(let i=0;i<n;i++)if(!label[i]||sizes[label[i]]<keepFrom)a[i*4+3]=0;
+}
+function firmMask(t){
   const g=maskSmall.getContext('2d',{willReadFrequently:true});g.clearRect(0,0,maskSmall.width,maskSmall.height);g.drawImage(segMask,0,0,maskSmall.width,maskSmall.height);
   const im=g.getImageData(0,0,maskSmall.width,maskSmall.height),a=im.data;
   for(let i=3;i<a.length;i+=4){const x=Math.max(0,Math.min(1,(a[i]/255-.4)/.35));a[i]=255*x*x*(3-2*x)}
+  // blend with the frame just before, so edges do not jump
+  const now=new Uint8Array(a.length/4);for(let i=0;i<now.length;i++)now[i]=a[i*4+3];
+  if(prevMask&&prevMask.length===now.length&&t>prevT&&t-prevT<.1){
+    let same=0,any=0;for(let i=0;i<now.length;i+=3){const p=prevMask[i]>127,q=now[i]>127;if(p&&q)same++;if(p||q)any++}
+    if(same>any*.6)for(let i=0;i<now.length;i++)a[i*4+3]=now[i]*.65+prevMask[i]*.35}
+  prevMask=now;prevT=t;
+  dropPieces(a,maskSmall.width,maskSmall.height);
   g.putImageData(im,0,0);return maskSmall;
 }
 // frame holds the original picture; the finished picture is drawn into "to"
@@ -218,8 +238,8 @@ async function compose(to,t){
   const f=fg.getContext('2d'),soft=+$('soft').value*Math.max(W,H)/1920;
   f.globalCompositeOperation='source-over';f.clearRect(0,0,W,H);f.drawImage(frame,0,0);
   const blurred=amount=>soft?`blur(${amount}px)`:'none';
-  if(bg.type!=='orig'){
-    if(mode==='person'){await person();const m=firmMask();f.globalCompositeOperation='destination-in';f.filter=blurred(soft);f.drawImage(m,0,0,W,H)}
+  if(bg.type!=='orig'&&!asli(t)){
+    if(mode==='person'){await person();const m=firmMask(t);f.globalCompositeOperation='destination-in';f.filter=blurred(soft);f.drawImage(m,0,0,W,H)}
     else if(mode==='brush'){const at=where(t);if(painted(at.scene)){paintMask(at);f.globalCompositeOperation=keep?'destination-in':'destination-out';f.filter=blurred(soft);f.drawImage(paint,0,0)}}
     else if(mode==='color'&&keys.length){
       const d=f.getImageData(0,0,W,H),a=d.data,tol=+$('tol').value,range=8+soft*3;
@@ -232,7 +252,7 @@ async function compose(to,t){
   }
   f.filter='none';f.globalCompositeOperation='source-over';
   const g=to.getContext('2d');g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
-  if(bg.type==='orig')g.drawImage(frame,0,0);
+  if(bg.type==='orig'||asli(t))g.drawImage(frame,0,0);
   else if(bg.type==='photo'){const i=bg.img,k=Math.max(W/i.width,H/i.height)*+$('zoom').value,w=i.width*k,h=i.height*k;g.drawImage(i,(W-w)*+$('posx').value,(H-h)*+$('posy').value,w,h)}
   else if(bg.type==='blur'){const s=small.getContext('2d');s.drawImage(frame,0,0,small.width,small.height);g.imageSmoothingQuality='high';g.filter=`blur(${Math.round(Math.max(W,H)/90)}px)`;g.drawImage(small,-20,-20,W+40,H+40);g.filter='none'}
   else{const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,bg.c[0]);gr.addColorStop(1,bg.c[1]);g.fillStyle=gr;g.fillRect(0,0,W,H)}
@@ -276,7 +296,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;msg(''
     const k=Math.min(1,1920/Math.max(w,h));W=Math.round(w*k/2)*2;H=Math.round(h*k/2)*2;if(!W||!H)throw 0;
     file=f;frame=mk(W,H);fg=mk(W,H);paint=mk(W,H);small=mk(Math.round(W/12),Math.round(H/12));view.width=W;view.height=H;
     frame.getContext('2d',{willReadFrequently:false});fg.getContext('2d',{willReadFrequently:false});
-    strokes={};keys=[];track=null;blob=null;maskSmall=mk(Math.round(W*384/Math.max(W,H)),Math.round(H*384/Math.max(W,H)));$('out').hidden=$('save').hidden=$('drop').hidden=true;$('timeRow').hidden=!!photo;$('work').hidden=false;setMode(mode);
+    strokes={};keys=[];track=null;blob=null;ranges=[];from=null;prevMask=null;$('rTo').disabled=true;$('rFrom').textContent='⏺ Yahan se asli';showRanges();$('keepRow').hidden=!!photo;maskSmall=mk(Math.round(W*384/Math.max(W,H)),Math.round(H*384/Math.max(W,H)));$('out').hidden=$('save').hidden=$('drop').hidden=true;$('timeRow').hidden=!!photo;$('work').hidden=false;setMode(mode);
   }catch(_){alert('Ye file nahi khuli. Dusri video (MP4) ya photo (JPG) chuno.')}
 };
 $('time').oninput=()=>{if(busy)return;video.currentTime=+$('time').value};
@@ -296,6 +316,12 @@ const setKeep=v=>{if(busy)return;keep=v;$('bKeep').classList.toggle('on',v);$('b
 $('bErase').onclick=()=>setKeep(false);$('bKeep').onclick=()=>setKeep(true);
 const hereScene=()=>where(photo?0:video.currentTime).scene;
 $('undo').onclick=()=>{if(busy)return;(strokes[hereScene()]||[]).pop();changed()};$('clear').onclick=()=>{if(busy)return;delete strokes[hereScene()];changed()};
+function showRanges(){
+  const L=$('ranges');L.textContent='';
+  ranges.forEach(([a,b],i)=>{const x=document.createElement('button');x.textContent=`Asli: ${a.toFixed(1)} se ${b.toFixed(1)} sec ✕`;x.onclick=()=>{if(busy)return;ranges.splice(i,1);showRanges();changed()};L.append(x)});
+}
+$('rFrom').onclick=()=>{if(busy)return;from=video.currentTime;$('rTo').disabled=false;$('rFrom').textContent=`⏺ ${from.toFixed(1)} sec se`;msg('Ab slider aage le jaakar "Yahan tak" dabayein.')};
+$('rTo').onclick=()=>{if(busy||from===null)return;const b=video.currentTime;ranges.push([Math.min(from,b),Math.max(from,b)]);from=null;$('rTo').disabled=true;$('rFrom').textContent='⏺ Yahan se asli';showRanges();changed()};
 $('keyClear').onclick=()=>{if(busy)return;keys=[];changed()};
 const COLORS=[['#1b2150','#4a2a7a'],['#ffd6e7','#ff8fb3'],['#dff3ff','#8ecbff'],['#fff6d5','#ffd36e'],['#e4ffe9','#8fe3a5'],['#ffffff','#ffffff'],['#111111','#111111']];
 function mark(el){document.querySelectorAll('#swatches button,#bgPick,#bgBlur').forEach(b=>b.classList.toggle('on',b===el))}
@@ -339,6 +365,7 @@ $('make').onclick=async()=>{
     if(left.length===n){msg('Pehle ungli se rango.');return}
     if(left.length&&!confirm(`${left.length} scene abhi rangne baaki hain, unmein purana background dikhega. Phir bhi banayein?`))return}
   if(mode==='color'&&!keys.length){msg('Pehle jo rang hatana hai us par tap karo.');return}
+  prevMask=null;
   busy=true;while(drawing)await new Promise(ok=>setTimeout(ok,30));
   $('make').disabled=$('file').disabled=true;$('out').hidden=$('save').hidden=$('drop').hidden=true;blob=null;msg('Ban raha hai…');
   let lock=null;try{lock=await navigator.wakeLock?.request('screen')}catch(_){}
