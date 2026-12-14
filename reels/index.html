@@ -83,6 +83,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 <h1>🎈 HoB Reels Maker</h1>
 <nav id="steps"><button>1. Photo</button><button>2. Sajao</button><button>3. Music</button><button>4. Banao</button></nav>
 <section data-step="1">
+<a href="bg.html" onclick="return !photos.length||confirm('Chuni hui photos dobara chunni padengi. Jaayein?')" style="display:block;margin:0 0 12px;padding:14px;border-radius:12px;background:#1b2150;color:#fff;text-decoration:none;text-align:center;font-weight:700">🪄 Video ka background badlo ›</a>
 <h2>Logo (ek hi baar)</h2>
 <input type="file" id="logo" accept="image/*">
 <p id="logoMsg">Apna asli HoB logo chuno. Bina logo ke sirf naam likha aayega.</p>
@@ -970,7 +971,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261214-153951';
+const VER='20261214-154635';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -992,6 +993,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 15:39</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 15:46</p>
 </body>
 </html>
