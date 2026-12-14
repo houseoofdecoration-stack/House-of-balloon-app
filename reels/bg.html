@@ -32,27 +32,36 @@ p{margin:8px 0;font-size:14px}[hidden]{display:none!important}
 <div id="work" hidden>
 <div class="card"><b>2. Kya hatana hai?</b><div class="col">
 <button data-mode="person">🧍 Poora background<small>Insaan bachega, baaki sab hatega</small></button>
-<button data-mode="brush">🖌 Chuna hua hissa<small>Ungli se rango. Decoration ke liye yahi. Camera hilna nahi chahiye.</small></button>
+<button data-mode="brush">🖌 Chuna hua hissa<small>Ungli se rango. Decoration ke liye yahi.</small></button>
 <button data-mode="color">🎨 Ek rang<small>Hare ya kisi ek rang ke parde ke liye</small></button>
 </div></div>
 <div class="card">
 <canvas id="view"></canvas>
 <div id="timeRow"><p>Video mein aage-peeche dekho</p><input type="range" id="time" min="0" max="1" step="0.05" value="0" aria-label="Video ka samay"></div>
-<div id="brushTools" hidden><p><b style="display:inline">Photo par ungli ghumao.</b></p>
-<div class="row"><button id="bErase" class="on">Jo rangun wo HATE</button><button id="bKeep">Jo rangun wahi BACHE</button></div>
+<div id="brushTools" hidden><p><b style="display:inline">Decoration par ungli se rango.</b> Rangi jagah camera ke saath chalegi.</p>
+<div class="row"><button id="bKeep" class="on">Jo rangun wahi BACHE</button><button id="bErase">Jo rangun wo HATE</button></div>
+<p id="sceneInfo"></p><button id="nextScene" hidden>Agla bina-range scene ›</button>
 <p>Brush ka size</p><input type="range" id="size" min="3" max="25" value="10" aria-label="Brush ka size">
-<div class="row"><button id="undo">↶ Peeche</button><button id="clear">Saaf karo</button></div></div>
-<div id="colorTools" hidden><p><b style="display:inline">Jo rang hatana hai, photo par us par tap karo.</b></p><p>Kitna milta rang hate</p><input type="range" id="tol" min="8" max="90" value="35" aria-label="Rang ki chhoot"></div>
+<div class="row"><button id="undo">↶ Peeche</button><button id="clear">Ye scene saaf karo</button></div>
+<p>Jahan purana background dikhe, slider wahan le jaakar wahan bhi rango.</p></div>
+<div id="colorTools" hidden><p><b style="display:inline">Jo rang hatana hai, photo par us par tap karo.</b></p><button id="keyClear">Chune rang hatao</button><p>Kitna milta rang hate (ek se zyada rang tap kar sakte ho)</p><input type="range" id="tol" min="8" max="90" value="35" aria-label="Rang ki chhoot"></div>
 <div id="softRow"><p>Kinara narm</p><input type="range" id="soft" min="0" max="20" value="4" aria-label="Kinara narm"></div>
 </div>
 <div class="card"><b>3. Uski jagah kya lagana hai?</b>
 <div class="row"><button id="bgPick">📷 Apni photo</button><button id="bgBlur">🌫 Asli ko dhundhla</button></div>
 <input type="file" id="bgFile" accept="image/*" hidden>
-<p>Ya rang chuno</p><div class="row" id="swatches"></div></div>
+<p>Ya rang chuno</p><div class="row" id="swatches"></div>
+<p><label>Apna rang: <input type="color" id="own" value="#d6336c"></label></p>
+<div id="adjust" hidden><p>Photo bada-chhota</p><input type="range" id="zoom" min="1" max="3" step="0.02" value="1" aria-label="Photo bada chhota">
+<p>Daayen-baayen</p><input type="range" id="posx" min="0" max="1" step="0.01" value="0.5" aria-label="Daayen baayen">
+<p>Upar-neeche</p><input type="range" id="posy" min="0" max="1" step="0.01" value="0.5" aria-label="Upar neeche">
+<button id="bgChange">🔁 Photo badlo</button></div>
+<p><button id="bgRemove">✕ Naya background hatao (asli wapas)</button></p></div>
 <button id="make" class="main">✅ Banao</button>
 <p id="msg" role="status"></p>
 <video id="out" controls playsinline hidden style="width:100%;border-radius:10px"></video>
 <button id="save" class="main" hidden>⬇ Save karo</button>
+<p><button id="drop" hidden>🗑 Ye video hatao, background badlo</button></p>
 </div>
 <video id="src" muted playsinline preload="auto" hidden></video>
 <script>
@@ -121,8 +130,8 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
 const $=id=>document.getElementById(id),view=$('view'),vg=view.getContext('2d'),video=$('src');
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-let file=null,photo=null,W=0,H=0,mode='brush',bg={type:'color',c:['#1b2150','#4a2a7a']},keep=false,strokes=[],key=null,busy=false,blob=null,seg=null,segMask=null;
-let frame,fg,paint,small;
+let file=null,photo=null,W=0,H=0,mode='brush',bg={type:'color',c:['#1b2150','#4a2a7a']},keep=true,strokes={},keys=[],track=null,busy=false,blob=null,seg=null,segMask=null;
+let frame,fg,paint,small,maskSmall,lastT=0;
 const msg=t=>$('msg').textContent=t;
 function fit(c,img,w,h){const iw=img.videoWidth||img.width,ih=img.videoHeight||img.height,s=Math.max(w/iw,h/ih);c.drawImage(img,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s)}
 async function person(){
@@ -131,27 +140,100 @@ async function person(){
     let timer;try{await Promise.race([s.initialize(),new Promise((_,no)=>timer=setTimeout(()=>no(new Error('Insaan pehchanne wala hissa load nahi hua. Internet check karke dobara dabayein.')),60000))])}finally{clearTimeout(timer)}seg=s}
   await seg.send({image:frame});
 }
-function paintMask(){
-  const p=paint.getContext('2d');p.clearRect(0,0,W,H);p.strokeStyle=p.fillStyle='#000';p.lineCap=p.lineJoin='round';
-  for(const s of strokes){p.lineWidth=s.r*2;p.beginPath();p.moveTo(...s.pts[0]);for(const q of s.pts)p.lineTo(q[0],q[1]);p.lineTo(s.pts[s.pts.length-1][0]+.1,s.pts[s.pts.length-1][1]);p.stroke()}
+// ---- camera motion: each frame is the scene's first frame, moved / zoomed / turned by z' = a*z + b
+const mul=(p,q)=>[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]];
+const apply=(T,x,y)=>{const m=mul([T.a,T.b],[x,y]);return [m[0]+T.x,m[1]+T.y]};
+const then=(S,T)=>{const a=mul([T.a,T.b],[S.a,S.b]),t=apply(T,S.x,S.y);return {a:a[0],b:a[1],x:t[0],y:t[1]}};
+const inverse=T=>{const d=T.a*T.a+T.b*T.b,a=T.a/d,b=-T.b/d,t=mul([a,b],[T.x,T.y]);return {a,b,x:-t[0],y:-t[1]}};
+const STILL={a:1,b:0,x:0,y:0};
+// how did the picture move from grey image p to grey image q
+function motion(p,q,w,h){
+  const R=4,S=9,pairs=[];
+  for(let gy=0;gy<9;gy++)for(let gx=0;gx<6;gx++){
+    const x=Math.round(S+R+1+gx*(w-2*(S+R+1)-1)/5),y=Math.round(S+R+1+gy*(h-2*(S+R+1)-1)/8);
+    let sum=0,sq=0,n=0;for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const v=p[(y+j)*w+x+i];sum+=v;sq+=v*v;n++}
+    if(sq/n-(sum/n)**2<60)continue;
+    const cost=new Float64Array((2*S+1)**2);let best=1e18,bx=0,by=0;
+    for(let dy=-S;dy<=S;dy++)for(let dx=-S;dx<=S;dx++){let c=0;for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++)c+=Math.abs(p[(y+j)*w+x+i]-q[(y+dy+j)*w+x+dx+i]);
+      cost[(dy+S)*(2*S+1)+dx+S]=c;if(c<best){best=c;bx=dx;by=dy}}
+    if(best/n>28||Math.abs(bx)===S||Math.abs(by)===S)continue;
+    const at=(dx,dy)=>cost[(dy+S)*(2*S+1)+dx+S],sub=(l,m,r)=>{const d=l-2*m+r;return d>0?(l-r)/(2*d):0};
+    pairs.push([x,y,x+bx+sub(at(bx-1,by),best,at(bx+1,by)),y+by+sub(at(bx,by-1),best,at(bx,by+1))]);
+  }
+  if(pairs.length<6)return null;
+  // start from the movement most points agree on, then fit zoom and turn to the points that follow it
+  const mid=a=>a.sort((m,n)=>m-n)[a.length>>1];
+  let dx=mid(pairs.map(v=>v[2]-v[0])),dy=mid(pairs.map(v=>v[3]-v[1])),T={a:1,b:0,x:dx,y:dy},use=pairs;
+  for(const limit of [6,3,1.5,1]){
+    use=pairs.filter(v=>{const m=apply(T,v[0],v[1]);return Math.hypot(m[0]-v[2],m[1]-v[3])<limit});
+    if(use.length<5)return null;
+    let mx=0,my=0,nx=0,ny=0;for(const v of use){mx+=v[0];my+=v[1];nx+=v[2];ny+=v[3]}mx/=use.length;my/=use.length;nx/=use.length;ny/=use.length;
+    let A=0,B=0,D=0;for(const v of use){const x=v[0]-mx,y=v[1]-my,u=v[2]-nx,z=v[3]-ny;A+=x*u+y*z;B+=x*z-y*u;D+=x*x+y*y}
+    const a=A/D,b=B/D,t=mul([a,b],[mx,my]);T={a,b,x:nx-t[0],y:ny-t[1]};
+  }
+  return use.length<pairs.length*.3?null:T;
+}
+async function readMotion(){
+  const M=window.Mediabunny,input=new M.Input({source:new M.BlobSource(file),formats:M.ALL_FORMATS}),v=await input.getPrimaryVideoTrack();
+  if(!v)throw new Error('Is file mein video nahi mili.');
+  const k=Math.min(1,384/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k),c=mk(w,h),g=c.getContext('2d',{willReadFrequently:true});
+  const total=await input.computeDuration(),list=[],starts=[0];let prev=null,T=STILL,first=null,n=0,ref=null,refT=STILL;
+  for await(const sample of new M.VideoSampleSink(v).samples()){
+    if(first===null)first=sample.timestamp;const t=sample.timestamp-first;sample.draw(g,0,0,w,h);sample.close();
+    const d=g.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h);for(let i=0;i<w*h;i++)gray[i]=(d[i*4]*54+d[i*4+1]*183+d[i*4+2]*19)>>8;
+    // measured against one held picture for as long as possible, so small errors do not pile up
+    if(prev){let m=motion(ref,gray,w,h),base=refT;
+      if(!m){ref=prev;refT=base=T;m=motion(prev,gray,w,h)}
+      if(m){T=then(base,m);const c=apply(m,w/2,h/2);if(Math.hypot(c[0]-w/2,c[1]-h/2)>6||Math.abs(Math.hypot(m.a,m.b)-1)>.04||Math.abs(m.b)>.04){ref=gray;refT=T}}
+      else{let diff=0;for(let i=0;i<w*h;i+=7)diff+=Math.abs(gray[i]-prev[i]);if(diff/(w*h/7)>18){T=STILL;starts.push(t)}ref=gray;refT=T}}
+    else ref=gray;
+    prev=gray;list.push({t,T:{a:T.a,b:T.b,x:T.x/k,y:T.y/k},at:t,scene:0});
+    if(++n%10===0){msg(`Camera ki chaal samajh raha hai… ${Math.min(99,Math.round(t/total*100))}%`);await new Promise(ok=>setTimeout(ok))}
+  }
+  // very short pieces (flashes, fades) are not counted as scenes of their own
+  const real=starts.filter((s,i)=>((starts[i+1]??total)-s)>=.6);if(!real.length)real.push(0);
+  for(const f of list){let i=0;while(i<real.length-1&&f.t>=real[i+1]-1e-6)i++;f.scene=i}
+  msg('');return {list,starts:real};
+}
+function where(t){
+  if(!track||!track.list.length)return {T:STILL,scene:0};
+  const l=track.list;let a=0,b=l.length-1;while(a<b){const m=(a+b+1)>>1;if(l[m].t<=t+.017)a=m;else b=m-1}return l[a];
+}
+const painted=id=>(strokes[id]||[]).length>0;
+function paintMask(at){
+  const p=paint.getContext('2d');p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,W,H);p.strokeStyle='#000';p.lineCap=p.lineJoin='round';
+  const T=at.T;p.setTransform(T.a,T.b,-T.b,T.a,T.x,T.y);
+  for(const s of strokes[at.scene]||[]){p.lineWidth=s.r*2;p.beginPath();p.moveTo(...s.pts[0]);for(const q of s.pts)p.lineTo(q[0],q[1]);p.lineTo(s.pts[s.pts.length-1][0]+.1,s.pts[s.pts.length-1][1]);p.stroke()}
+  p.setTransform(1,0,0,1,0,0);
+}
+// half-sure parts of the person cutout are made fully kept or fully removed, so the old background does not shine through
+function firmMask(){
+  const g=maskSmall.getContext('2d',{willReadFrequently:true});g.clearRect(0,0,maskSmall.width,maskSmall.height);g.drawImage(segMask,0,0,maskSmall.width,maskSmall.height);
+  const im=g.getImageData(0,0,maskSmall.width,maskSmall.height),a=im.data;
+  for(let i=3;i<a.length;i+=4){const x=Math.max(0,Math.min(1,(a[i]/255-.4)/.35));a[i]=255*x*x*(3-2*x)}
+  g.putImageData(im,0,0);return maskSmall;
 }
 // frame holds the original picture; the finished picture is drawn into "to"
-async function compose(to){
+async function compose(to,t){
   const f=fg.getContext('2d'),soft=+$('soft').value*Math.max(W,H)/1920;
   f.globalCompositeOperation='source-over';f.clearRect(0,0,W,H);f.drawImage(frame,0,0);
   const blurred=amount=>soft?`blur(${amount}px)`:'none';
-  if(mode==='person'){await person();f.globalCompositeOperation='destination-in';f.filter=blurred(soft);f.drawImage(segMask,0,0,W,H)}
-  else if(mode==='brush'&&strokes.length){f.globalCompositeOperation=keep?'destination-in':'destination-out';f.filter=blurred(soft);f.drawImage(paint,0,0)}
-  else if(mode==='color'&&key){
-    const d=f.getImageData(0,0,W,H),a=d.data,t=+$('tol').value,range=8+soft*3;
-    // compare colour more than brightness, so folds and shadows in a curtain go too
-    const ky=.21*key[0]+.72*key[1]+.07*key[2],kb=key[2]-ky,kr=key[0]-ky;
-    for(let i=0;i<a.length;i+=4){const y=.21*a[i]+.72*a[i+1]+.07*a[i+2],x=a[i+2]-y-kb,z=a[i]-y-kr,l=(y-ky)*.25,dist=Math.sqrt(x*x+z*z+l*l);
-      if(dist<t)a[i+3]=0;else if(dist<t+range)a[i+3]=255*(dist-t)/range}
-    f.putImageData(d,0,0)}
+  if(bg.type!=='orig'){
+    if(mode==='person'){await person();const m=firmMask();f.globalCompositeOperation='destination-in';f.filter=blurred(soft);f.drawImage(m,0,0,W,H)}
+    else if(mode==='brush'){const at=where(t);if(painted(at.scene)){paintMask(at);f.globalCompositeOperation=keep?'destination-in':'destination-out';f.filter=blurred(soft);f.drawImage(paint,0,0)}}
+    else if(mode==='color'&&keys.length){
+      const d=f.getImageData(0,0,W,H),a=d.data,tol=+$('tol').value,range=8+soft*3;
+      // compare colour more than brightness, so folds and shadows in a curtain go too
+      const k=keys.map(c=>{const y=.21*c[0]+.72*c[1]+.07*c[2];return [y,c[2]-y,c[0]-y]});
+      for(let i=0;i<a.length;i+=4){const y=.21*a[i]+.72*a[i+1]+.07*a[i+2],u=a[i+2]-y,v=a[i]-y;let best=1e9;
+        for(const c of k){const x=u-c[1],z=v-c[2],l=(y-c[0])*.25,q=x*x+z*z+l*l;if(q<best)best=q}
+        const dist=Math.sqrt(best);if(dist<tol)a[i+3]=0;else if(dist<tol+range)a[i+3]=255*(dist-tol)/range}
+      f.putImageData(d,0,0)}
+  }
   f.filter='none';f.globalCompositeOperation='source-over';
   const g=to.getContext('2d');g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
-  if(bg.type==='photo')fit(g,bg.img,W,H);
+  if(bg.type==='orig')g.drawImage(frame,0,0);
+  else if(bg.type==='photo'){const i=bg.img,k=Math.max(W/i.width,H/i.height)*+$('zoom').value,w=i.width*k,h=i.height*k;g.drawImage(i,(W-w)*+$('posx').value,(H-h)*+$('posy').value,w,h)}
   else if(bg.type==='blur'){const s=small.getContext('2d');s.drawImage(frame,0,0,small.width,small.height);g.imageSmoothingQuality='high';g.filter=`blur(${Math.round(Math.max(W,H)/90)}px)`;g.drawImage(small,-20,-20,W+40,H+40);g.filter='none'}
   else{const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,bg.c[0]);gr.addColorStop(1,bg.c[1]);g.fillStyle=gr;g.fillRect(0,0,W,H)}
   g.drawImage(fg,0,0);
@@ -159,14 +241,31 @@ async function compose(to){
 let drawing=false,again=false;
 async function preview(){
   if(!file||busy)return;if(drawing){again=true;return}drawing=true;
-  try{do{again=false;frame.getContext('2d').drawImage(photo||video,0,0,W,H);await compose(view);
-    if(mode==='color'&&!key){vg.drawImage(frame,0,0)}}while(again);msg('')}
+  try{do{again=false;const t=photo?0:video.currentTime;frame.getContext('2d').drawImage(photo||video,0,0,W,H);
+    // until something is chosen, the original picture is shown
+    if((mode==='color'&&!keys.length)||(mode==='brush'&&!painted(where(t).scene)))view.getContext('2d').drawImage(frame,0,0);
+    else await compose(view,t)}while(again);sceneInfo()}
   catch(e){vg.drawImage(frame,0,0);msg(e.message||'Ye dikha nahi paaya.')}
   drawing=false;
 }
+function sceneInfo(){
+  const n=track?track.starts.length:1,here=photo?0:where(video.currentTime).scene;
+  $('sceneInfo').textContent=n>1?`Video mein ${n} scene hain. Abhi scene ${here+1}: ${painted(here)?'ranga hua ✔':'abhi rangna baaki'}`:'';
+  $('nextScene').hidden=!(n>1&&track.starts.some((_,i)=>!painted(i)));
+}
+$('nextScene').onclick=()=>{if(busy||!track)return;const i=track.starts.findIndex((_,i)=>!painted(i));if(i<0)return;
+  const end=track.starts[i+1]??video.duration;$('time').value=video.currentTime=(track.starts[i]+end)/2};
+// anything changed: the video made earlier is old now
+function changed(){blob=null;$('out').hidden=$('save').hidden=$('drop').hidden=true;msg('');preview()}
+async function needMotion(){
+  if(photo||track||!file||mode!=='brush')return;const mine=file;busy=true;$('make').disabled=$('file').disabled=true;
+  try{const got=await readMotion();if(file===mine)track=got}catch(e){msg('Camera ki chaal nahi padh paaya. Rang ek hi jagah rahega.');track={list:[],starts:[0]}}
+  busy=false;$('make').disabled=$('file').disabled=false;preview();
+}
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
   $('brushTools').hidden=m!=='brush';$('colorTools').hidden=m!=='color';view.classList.toggle('paint',m==='brush');
-  if(m==='person')msg('Pehchan raha hai… pehli baar thoda time lagega.');preview()}
+  if(m==='person')msg('Pehchan raha hai… pehli baar thoda time lagega.');else msg('');
+  blob=null;$('out').hidden=$('save').hidden=$('drop').hidden=true;preview().then(()=>{if(mode==='person')msg('')});needMotion()}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(!busy)setMode(b.dataset.mode)});
 const once=(el,ev)=>new Promise((ok,no)=>{const t=setTimeout(no,8000);el.addEventListener(ev,()=>{clearTimeout(t);ok()},{once:true})});
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;msg('');
@@ -177,7 +276,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;msg(''
     const k=Math.min(1,1920/Math.max(w,h));W=Math.round(w*k/2)*2;H=Math.round(h*k/2)*2;if(!W||!H)throw 0;
     file=f;frame=mk(W,H);fg=mk(W,H);paint=mk(W,H);small=mk(Math.round(W/12),Math.round(H/12));view.width=W;view.height=H;
     frame.getContext('2d',{willReadFrequently:false});fg.getContext('2d',{willReadFrequently:false});
-    strokes=[];key=null;blob=null;$('out').hidden=$('save').hidden=true;$('timeRow').hidden=!!photo;$('work').hidden=false;setMode(mode);
+    strokes={};keys=[];track=null;blob=null;maskSmall=mk(Math.round(W*384/Math.max(W,H)),Math.round(H*384/Math.max(W,H)));$('out').hidden=$('save').hidden=$('drop').hidden=true;$('timeRow').hidden=!!photo;$('work').hidden=false;setMode(mode);
   }catch(_){alert('Ye file nahi khuli. Dusri video (MP4) ya photo (JPG) chuno.')}
 };
 $('time').oninput=()=>{if(busy)return;video.currentTime=+$('time').value};
@@ -185,22 +284,32 @@ video.addEventListener('seeked',()=>preview());
 const at=e=>{const r=view.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 let line=null;
 view.onpointerdown=e=>{if(busy)return;
-  if(mode==='color'){const [x,y]=at(e),d=frame.getContext('2d').getImageData(Math.max(0,Math.min(W-1,x|0)),Math.max(0,Math.min(H-1,y|0)),1,1).data;key=[d[0],d[1],d[2]];preview();return}
+  if(mode==='color'){const [x,y]=at(e),d=frame.getContext('2d').getImageData(Math.max(0,Math.min(W-1,x|0)),Math.max(0,Math.min(H-1,y|0)),1,1).data;keys.push([d[0],d[1],d[2]]);changed();return}
   if(mode!=='brush')return;e.preventDefault();try{view.setPointerCapture(e.pointerId)}catch(_){}
-  line={r:+$('size').value/100*Math.min(W,H)/2,pts:[at(e)]};strokes.push(line);paintMask();preview()};
-view.onpointermove=e=>{if(!line||busy)return;line.pts.push(at(e));paintMask();preview()};
+  const here=where(photo?0:video.currentTime),back=inverse(here.T);
+  // stored in the scene's own coordinates, so it moves with the camera
+  line={r:+$('size').value/100*Math.min(W,H)/2/Math.hypot(here.T.a,here.T.b),back,pts:[apply(back,...at(e))]};(strokes[here.scene]||(strokes[here.scene]=[])).push(line);changed()};
+view.onpointermove=e=>{if(!line||busy)return;line.pts.push(apply(line.back,...at(e)));preview()};
 view.onpointerup=view.onpointercancel=()=>{line=null};
-for(const id of ['soft','tol'])$(id).oninput=preview;
-const setKeep=v=>{keep=v;$('bKeep').classList.toggle('on',v);$('bErase').classList.toggle('on',!v);preview()};
+for(const id of ['soft','tol','zoom','posx','posy'])$(id).oninput=changed;
+const setKeep=v=>{if(busy)return;keep=v;$('bKeep').classList.toggle('on',v);$('bErase').classList.toggle('on',!v);changed()};
 $('bErase').onclick=()=>setKeep(false);$('bKeep').onclick=()=>setKeep(true);
-$('undo').onclick=()=>{strokes.pop();paintMask();preview()};$('clear').onclick=()=>{strokes=[];paintMask();preview()};
+const hereScene=()=>where(photo?0:video.currentTime).scene;
+$('undo').onclick=()=>{if(busy)return;(strokes[hereScene()]||[]).pop();changed()};$('clear').onclick=()=>{if(busy)return;delete strokes[hereScene()];changed()};
+$('keyClear').onclick=()=>{if(busy)return;keys=[];changed()};
 const COLORS=[['#1b2150','#4a2a7a'],['#ffd6e7','#ff8fb3'],['#dff3ff','#8ecbff'],['#fff6d5','#ffd36e'],['#e4ffe9','#8fe3a5'],['#ffffff','#ffffff'],['#111111','#111111']];
 function mark(el){document.querySelectorAll('#swatches button,#bgPick,#bgBlur').forEach(b=>b.classList.toggle('on',b===el))}
+function setBg(next,el){if(busy)return;bg=next;mark(el);$('adjust').hidden=next.type!=='photo';changed()}
 COLORS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw';b.setAttribute('aria-label','Rang '+(i+1));b.style.background=`linear-gradient(${c[0]},${c[1]})`;
-  b.onclick=()=>{if(busy)return;bg={type:'color',c};mark(b);preview()};$('swatches').append(b);if(!i)b.classList.add('on')});
-$('bgPick').onclick=()=>{if(!busy)$('bgFile').click()};
-$('bgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{bg={type:'photo',img:await createImageBitmap(f,{imageOrientation:'from-image'})};mark($('bgPick'));preview()}catch(_){msg('Ye photo nahi khuli.')}e.target.value=''};
-$('bgBlur').onclick=()=>{if(busy)return;bg={type:'blur'};mark($('bgBlur'));preview()};
+  b.onclick=()=>setBg({type:'color',c},b);$('swatches').append(b);if(!i)b.classList.add('on')});
+let photoBg=null;
+$('bgPick').onclick=()=>{if(busy)return;if(photoBg)setBg({type:'photo',img:photoBg},$('bgPick'));else $('bgFile').click()};
+$('bgChange').onclick=()=>{if(!busy)$('bgFile').click()};
+$('bgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{photoBg=await createImageBitmap(f,{imageOrientation:'from-image'});$('zoom').value=1;$('posx').value=$('posy').value=.5;setBg({type:'photo',img:photoBg},$('bgPick'))}catch(_){msg('Ye photo nahi khuli.')}e.target.value=''};
+$('bgBlur').onclick=()=>setBg({type:'blur'},$('bgBlur'));
+$('own').oninput=e=>setBg({type:'color',c:[e.target.value,e.target.value]},null);
+$('bgRemove').onclick=()=>{if(busy)return;photoBg=null;setBg({type:'orig'},null)};
+$('drop').onclick=()=>{changed();view.scrollIntoView({block:'center',behavior:'smooth'})};
 function toI420(rgb){
   const n=W*H,out=new Uint8Array(n*3/2);
   for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const a=y*W+x;let R=0,G=0,B=0;
@@ -214,7 +323,7 @@ async function makeVideo(){
   const input=new M.Input({source:new M.BlobSource(file),formats:M.ALL_FORMATS});
   let failed=null;
   const conversion=await M.Conversion.init({input,output,video:{codec:'avc',frameRate:30,forceTranscode:true,bitrate:6e6,keyFrameInterval:2,allowTransformationMetadata:false,processedWidth:W,processedHeight:H,
-    process:async sample=>{try{sample.draw(frame.getContext('2d'),0,0,W,H);await compose(done)}catch(e){failed=e;throw e}
+    process:async sample=>{try{sample.draw(frame.getContext('2d'),0,0,W,H);await compose(done,sample.timestamp)}catch(e){failed=e;throw e}
       return new M.VideoSample(toI420(dg.getImageData(0,0,W,H).data),{format:'I420',codedWidth:W,codedHeight:H,timestamp:sample.timestamp,duration:sample.duration,colorSpace:{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}})}}});
   const lostVideo=conversion.discardedTracks.some(t=>t.track.type==='video');
   if(!conversion.isValid||lostVideo)throw new Error('Phone is video ko padh nahi paaya. Camera se bani MP4 video chuno.');
@@ -225,14 +334,18 @@ async function makeVideo(){
 }
 $('make').onclick=async()=>{
   if(!file||busy)return;
-  if(mode==='brush'&&!strokes.length){msg('Pehle photo par ungli se rango.');return}
-  if(mode==='color'&&!key){msg('Pehle jo rang hatana hai us par tap karo.');return}
-  busy=true;$('make').disabled=$('file').disabled=true;$('out').hidden=$('save').hidden=true;blob=null;msg('Ban raha hai…');
+  if(bg.type==='orig'){msg('Pehle step 3 mein naya background chuno.');return}
+  if(mode==='brush'){const n=track?track.starts.length:1,left=Array.from({length:n},(_,i)=>i).filter(i=>!painted(i));
+    if(left.length===n){msg('Pehle ungli se rango.');return}
+    if(left.length&&!confirm(`${left.length} scene abhi rangne baaki hain, unmein purana background dikhega. Phir bhi banayein?`))return}
+  if(mode==='color'&&!keys.length){msg('Pehle jo rang hatana hai us par tap karo.');return}
+  busy=true;while(drawing)await new Promise(ok=>setTimeout(ok,30));
+  $('make').disabled=$('file').disabled=true;$('out').hidden=$('save').hidden=$('drop').hidden=true;blob=null;msg('Ban raha hai…');
   let lock=null;try{lock=await navigator.wakeLock?.request('screen')}catch(_){}
   try{
-    if(photo){frame.getContext('2d').drawImage(photo,0,0,W,H);const done=mk(W,H);await compose(done);blob=await new Promise(ok=>done.toBlob(ok,'image/jpeg',.93));msg('Photo taiyar ✔')}
+    if(photo){frame.getContext('2d').drawImage(photo,0,0,W,H);const done=mk(W,H);await compose(done,0);blob=await new Promise(ok=>done.toBlob(ok,'image/jpeg',.93));msg('Photo taiyar ✔')}
     else{const r=await makeVideo();blob=r.blob;$('out').src=URL.createObjectURL(blob);$('out').hidden=false;msg('Video taiyar ✔'+(r.noSound?' (awaaz nahi jud paayi)':''))}
-    $('save').hidden=false;
+    $('save').hidden=false;$('drop').hidden=!!photo;
   }catch(e){msg(e.message||'Kuch gadbad hui, dobara try karo.')}
   finally{busy=false;$('make').disabled=$('file').disabled=false;try{await lock?.release()}catch(_){}}
 };
