@@ -510,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261216-093439';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261216-100243';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -984,7 +984,7 @@ async function finishFile(){
   $('save').hidden=$('fix').hidden=true;$('msg').textContent='Instagram ke liye file taiyar ho rahi hai…';
   try{const out=await plainMp4(raw,f=>$('msg').textContent=`Instagram ke liye file taiyar ho rahi hai… ${Math.round(f*100)}% (screen band mat karo)`),length=await checkMp4(out,rawSecs);
     blob=out;$('out').src=URL.createObjectURL(blob);$('out').hidden=false;$('save').hidden=false;
-    $('msg').textContent=`Instagram ke liye taiyar ✔ ${Math.round(length)} sec`;
+    $('msg').textContent=`Instagram ke liye taiyar ✔ ${Math.round(length)} sec`;if(window.madeSave)madeSave(out,length);
   }catch(e){blob=null;$('fix').hidden=false;
     $('msg').textContent=`Instagram wali file nahi ban paayi, isliye Save band hai. "Dobara theek karo" dabao. Wajah: ${e.message||e}`}
 }
@@ -1044,7 +1044,7 @@ async function run(record,here={}){
       else{const type=rec.mimeType.split(';')[0]||'video/webm';
         if(type.includes('mp4')){raw=new Blob(chunks,{type});rawSecs=DUR;await finishFile()}
         else{blob=new Blob(chunks,{type});$('out').src=URL.createObjectURL(blob);$('out').hidden=false;$('save').hidden=false;
-          $('msg').textContent='Video taiyar ✔ (WebM format hai; Instagram na le to Chrome update karke dobara banao).'}}
+          if(window.madeSave)madeSave(blob,DUR);$('msg').textContent='Video taiyar ✔ (WebM format hai; Instagram na le to Chrome update karke dobara banao).'}}
     }else $('msg').textContent='Preview khatam. Theek lage to "Video banao" dabao.';
   }catch(err){failed=err.message||'Kuch gadbad hui, dobara try karo.';$('msg').textContent=failed}
   finally{document.removeEventListener('visibilitychange',onHide);if(src)src.stop();photos.forEach(p=>{if(p.video){p.video.pause();if(p.node)p.node.disconnect()}});if(bus)bus.disconnect();running=false;previewing=false;ready();if(here.onEnd)here.onEnd(failed)}
@@ -1057,7 +1057,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261216-093439';
+const VER='20261216-100243';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1176,10 +1176,39 @@ function beatDraw(msg){
   el(beatBox,'p','Beat saaf na lage to Sajao → Samay se photo ka time haath se badal lijiye.').style.opacity='.7';
 }
 beatDraw('');
+// ---- Meri banai hui videos: every finished video is kept on this phone, so a reload never loses it
+const MADE_KEEP=5;
+function madeDb(){return new Promise((ok,no)=>{const q=indexedDB.open('hobMade',1);q.onupgradeneeded=()=>q.result.createObjectStore('v',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+async function madeAll(){try{const d=await madeDb();return await new Promise((ok,no)=>{const q=d.transaction('v').objectStore('v').getAll();q.onsuccess=()=>ok(q.result.sort((a,b)=>b.id-a.id));q.onerror=()=>no(q.error)})}catch(_){return []}}
+async function madePut(items,del){const d=await madeDb();await new Promise((ok,no)=>{const t=d.transaction('v','readwrite'),o=t.objectStore('v');items.forEach(x=>o.put(x));del.forEach(k=>o.delete(k));t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
+async function madeSave(file,secs){
+  try{const all=await madeAll();
+    await madePut([{id:Date.now(),blob:file,secs:Math.round(secs),type:file.type||'video/mp4'}],all.slice(MADE_KEEP-1).map(x=>x.id));
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    madeDraw()}
+  catch(_){const m=$('msg');m.textContent+=' (Phone mein copy save nahi ho paayi, isliye abhi Save dabakar rakh lijiye.)'}}
+const madeBox=document.createElement('div');madeBox.style.cssText='margin-top:14px';
+document.querySelector('section[data-step="4"]').append(madeBox);
+let madeUrl=null;
+async function madeDraw(){
+  const all=await madeAll();madeBox.textContent='';
+  el(madeBox,'h3','📼 Meri banai hui videos');
+  if(!all.length){el(madeBox,'p','Abhi koi video nahi. Jo bhi video banegi, yahan phone mein rahegi.');return}
+  el(madeBox,'p',`Aakhri ${MADE_KEEP} videos yahan rehti hain, app band ya reload hone par bhi.`).style.opacity='.7';
+  all.forEach(x=>{
+    const row=el(madeBox,'div');row.style.cssText='border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0';
+    const d=new Date(x.id);el(row,'b',d.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
+    el(row,'div',`${x.secs} sec · ${(x.blob.size/1048576).toFixed(1)} MB`).style.opacity='.7';
+    const act=el(row,'div','','chips'),slot=el(row,'div');
+    btn(act,'▶ Dekho',()=>{if(madeUrl)URL.revokeObjectURL(madeUrl);madeUrl=URL.createObjectURL(x.blob);slot.textContent='';
+      const v=el(slot,'video');v.src=madeUrl;v.controls=true;v.playsInline=true;v.style.cssText='width:100%;max-height:60vh;border-radius:10px;margin-top:8px';v.play().catch(()=>{})});
+    btn(act,'💾 Save',()=>{const u=URL.createObjectURL(x.blob),a=document.createElement('a');a.href=u;a.download=`hob-reel-${d.toISOString().slice(0,10)}.${x.type.includes('webm')?'webm':'mp4'}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)},'main');
+    btn(act,'✕ Hatao',async()=>{if(confirm('Ye video phone se hatani hai?')){try{await madePut([],[x.id])}catch(_){}madeDraw()}})})}
+madeDraw();
 goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 16-12 09:34</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 16-12 10:02</p>
 </body>
 </html>
