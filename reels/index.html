@@ -332,14 +332,31 @@ function openStudio(p){
 // reverse: a phone cannot play a video backwards, so its pictures are saved first and shown last to first
 const REVMAX=15,FPS=20;
 const revKey=p=>p.start+'-'+p.end;
+// progress is shown where the user is looking; revStop is the cancel button
+let revNote=null,revStop=false;
+function revSay(t){$('msg').textContent=t;if(revNote&&revNote.isConnected)revNote.textContent=t}
+// the file is read once from start to end: many times faster than jumping the player to every frame
+async function fastFrames(p,times,c,keep){
+  const M=window.Mediabunny,input=new M.Input({source:new M.BlobSource(p.file),formats:M.ALL_FORMATS}),track=await input.getPrimaryVideoTrack();
+  if(!track||!(await track.canDecode()))return false;
+  const first=await track.getFirstTimestamp(),sink=new M.CanvasSink(track,{width:c.width,height:c.height,fit:'fill',poolSize:2});
+  for await(const got of sink.canvasesAtTimestamps(times.map(t=>first+t))){
+    if(got)c.getContext('2d').drawImage(got.canvas,0,0);if(!await keep())break}
+  return true;
+}
 async function prepareReverse(p){
   if(p.rev&&p.rev.key===revKey(p))return;
   const d=p.end-p.start;if(d>REVMAX)throw new Error(`Reverse ${REVMAX} sec tak ke video par hota hai. Pehle "Kaato" se chhota karo.`);
-  const v=p.video,c=document.createElement('canvas');v.pause();await seek(v,p.start);
+  const v=p.video,c=document.createElement('canvas');v.pause();revStop=false;
   c.width=Math.min(720,v.videoWidth);c.height=Math.round(v.videoHeight*c.width/v.videoWidth);
-  const x=c.getContext('2d'),n=Math.max(2,Math.round(d*FPS)),frames=[];
-  for(let i=0;i<n;i++){await seek(v,p.start+i/FPS);x.drawImage(v,0,0,c.width,c.height);
-    frames.push(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)));$('msg').textContent=`Reverse taiyar ho raha hai… ${Math.round(100*(i+1)/n)}%`}
+  const n=Math.max(2,Math.round(d*FPS)),times=Array.from({length:n},(_,i)=>p.start+i/FPS),frames=[];
+  const keep=async()=>{if(revStop)return false;frames.push(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)));
+    revSay(`Reverse taiyar ho raha hai… ${Math.round(100*frames.length/n)}%`);return true};
+  revSay('Reverse taiyar ho raha hai… 0%');
+  let done=false;try{done=await fastFrames(p,times,c,keep)}catch(_){}
+  // a file that cannot be read that way is stepped through in the player, as before
+  if(!revStop&&(!done||frames.length<n)){frames.length=0;for(const t of times){await seek(v,t);c.getContext('2d').drawImage(v,0,0,c.width,c.height);if(!await keep())break}}
+  if(revStop)throw new Error('Reverse rok diya.');
   const cache=new Map(),first=await createImageBitmap(frames[n-1]);cache.set(n-1,first);
   p.rev={key:revKey(p),frames,cache,last:first};
 }
@@ -493,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261214-213916';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261216-081446';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -652,8 +669,9 @@ function timeTab(P,p,i){
     btn(P,'✂ Kaato (tukde karo)',()=>{stopPeek();openStudio(p)});
     pick(P,'Speed',[[.25,'Bahut slow (0.25x)'],[.5,'Slow motion (0.5x)'],[1,'Normal speed'],[2,'Fast (2x)'],[4,'Bahut fast (4x)'],['ramp','Speed ramping: fast → slow → fast'],['ramp2','Speed ramping: slow → fast → slow']],p.speed||1,v=>{p.speed=ramps[v]?v:+v;redraw()});
     btn(P,p.reverse?'✕ Reverse hatao (ab ulta chalega)':'⏪ Reverse (ulta chalao)',async()=>{p.reverse=!p.reverse;if(!p.reverse){p.rev=null;redraw();return}
-      stopPeek();running=true;const m=el(P,'p','Reverse taiyar ho raha hai… ruko.');P.prepend(m);
-      try{await prepareReverse(p)}catch(e){p.reverse=false;alertLine(e.message)}finally{running=false;redraw()}},p.reverse?'main':'');
+      stopPeek();running=true;revNote=el(P,'p','Reverse taiyar ho raha hai… 0%');
+      const cancel=el(P,'button','✕ Reverse roko');cancel.onclick=()=>{revStop=true};P.prepend(revNote,cancel);stopBtn=cancel;
+      try{await prepareReverse(p)}catch(e){p.reverse=false;alertLine(e.message)}finally{running=false;stopBtn=null;redraw()}},p.reverse?'main':'');
     const on=musicFile===p.file;btn(P,on?'🎵 Iska gaana poori reel par lag gaya ✔':'🎵 Iska poora gaana lagao',()=>useSound(p),on?'main':'add');
   }else if(p.steps){el(P,'p',`Kul samay ${sec(p.secs)} sec (saare effect milakar). Har effect ka samay "Effect" mein badlo.`)}
   else slider(P,'Kitni der',1,30,p.secs,v=>{$('custom').checked=true;return p.secs=v});
@@ -970,6 +988,17 @@ async function finishFile(){
   }catch(e){blob=null;$('fix').hidden=false;
     $('msg').textContent=`Instagram wali file nahi ban paayi, isliye Save band hai. "Dobara theek karo" dabao. Wajah: ${e.message||e}`}
 }
+// Chrome refuses to record a canvas that has touched a clip it does not trust: find that clip and rebuild it
+const clean=c=>{try{const x=mk(2,2).getContext('2d');x.drawImage(c,0,0,2,2);x.getImageData(0,0,1,1);return true}catch(_){return false}};
+async function cleanClips(){
+  for(let i=0;i<photos.length;i++){const p=photos[i];
+    if(p.video){if(clean(p.video))continue;
+      try{const blob=await (await fetch(p.url)).blob(),url=URL.createObjectURL(blob),v=await makeVideo(url);
+        if(p.node){try{p.node.disconnect()}catch(_){}p.node=null}
+        p.video=v;p.url=url;await seek(v,p.start+.1)}catch(_){}
+      if(!clean(p.video))throw new Error(`Clip ${i+1} Chrome ko surakshit nahi lag rahi. Use hata kar dobara jodiye ya dusri video chuniye.`)}
+    else if(!clean(p.img)||!clean(p.orig))throw new Error(`Clip ${i+1} (photo) surakshit nahi lag rahi. Use hata kar dobara jodiye.`)}
+}
 async function run(record,here={}){
   if(running||!photos.length)return;stopPeek();running=true;previewing=!record;ready();stopListening();
   stopNow=false;if(!here.mirror){$('out').hidden=$('save').hidden=$('fix').hidden=true;cv.scrollIntoView({block:'center',behavior:'smooth'})}
@@ -993,6 +1022,7 @@ async function run(record,here={}){
     let audioBuf=null;
     if(!$('mute').checked&&musicFile){try{audioBuf=await ac.decodeAudioData(await musicFile.arrayBuffer())}catch(_){throw new Error('Is file ka gaana nahi khula. Dusri video ya MP3 chuno.')}}
     draw(0);
+    if(record)await cleanClips();
     if(record){
       if(!window.MediaRecorder||!cv.captureStream)throw new Error('Is browser mein video record nahi hota. Chrome mein kholo.');
       const stream=cv.captureStream(30);
@@ -1027,7 +1057,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261214-213916';
+const VER='20261216-081446';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1100,6 +1130,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 14-12 21:39</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 16-12 08:14</p>
 </body>
 </html>
