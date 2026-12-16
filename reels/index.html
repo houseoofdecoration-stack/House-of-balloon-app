@@ -510,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261216-081446';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261216-093439';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -1057,7 +1057,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261216-081446';
+const VER='20261216-093439';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1126,10 +1126,60 @@ function tplSave(open){
 const addFiles=$('photos').onchange;
 $('photos').onchange=async e=>{const had=new Set(photos);await addFiles(e);if(tplOn)await tplApply(new Set(photos.filter(p=>!had.has(p))))};
 tplList();tplSave(false);
+// ---- Beat par photo badlo: finds the beat of the chosen song and makes photos change on it
+let beatEvery=2;
+async function findBeat(){
+  if(!musicFile)return {bpm:120,P:.5,phase:.05,guess:true};   // the built-in tune is 120 bpm
+  if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+  const buf=await ac.decodeAudioData(await musicFile.arrayBuffer()),sr=buf.sampleRate,n=Math.min(buf.length,Math.floor(sr*75));
+  const a=buf.getChannelData(0),b=buf.numberOfChannels>1?buf.getChannelData(1):a,H=Math.round(sr*.0116),hop=H/sr,m=Math.floor(n/H),env=new Float32Array(m);
+  // strength of each short block, taking only the sudden rises (drums, claps)
+  let prev=0,lp=0;
+  for(let i=0;i<m;i++){let s=0;for(let k=i*H;k<(i+1)*H;k++){const x=(a[k]+b[k])*.5,y=x-lp;lp+=(x-lp)*.12;s+=y*y}env[i]=Math.log(1+1000*Math.sqrt(s/H))}
+  const on=new Float32Array(m);for(let i=1;i<m;i++)on[i]=Math.max(0,env[i]-env[i-1]);
+  let mean=0;for(const v of on)mean+=v;mean/=m;for(let i=0;i<m;i++)on[i]=Math.max(0,on[i]-mean);
+  // rough tempo: which gap between hits repeats most (80-160 bpm)
+  let best=0,bl=0;for(let l=Math.round(60/160/hop);l<=Math.round(60/80/hop);l++){let s=0;for(let i=l;i<m;i++)s+=on[i]*on[i-l];s/=Math.sqrt(m-l);if(s>best){best=s;bl=l}}
+  if(!bl)throw new Error('Is gaane mein beat nahi mili.');
+  // fine search: tempo and start together, by how many hits fall on the grid
+  const at=t=>{const f=t/hop,i=Math.floor(f);return i<0||i+1>=m?0:on[i]*(1-(f-i))+on[i+1]*(f-i)};
+  const P0=bl*hop;let top=-1,bP=P0,bPh=0;
+  for(let P=P0*.96;P<=P0*1.04;P+=.0015)for(let ph=0;ph<P;ph+=.01){let s=0;for(let t=ph;t<n/sr-P;t+=P)s+=at(t);if(s>top){top=s;bP=P;bPh=ph}}
+  return {bpm:Math.round(60/bP),P:bP,phase:bPh,guess:false};
+}
+function beatApply(g,every){
+  const step=g.P*every;let t=0,changed=0;
+  for(const p of photos){
+    if(p.video){t+=len(p);continue}
+    // next grid point that leaves the photo on screen long enough
+    let k=Math.ceil((t+Math.max(.5,step*.6)-g.phase)/step),end=g.phase+k*step;if(end<=t+.3)end+=step;
+    const s=Math.round((end-t)*100)/100;
+    if(p.steps){const f=s/p.steps.reduce((x,y)=>x+y.s,0);p.steps.forEach(x=>x.s=Math.max(.3,Math.round(x.s*f*100)/100))}
+    p.secs=s;t=end;changed++}
+  $('custom').checked=true;showTotal();renderList();return changed}
+const beatBox=document.createElement('div');beatBox.className='card';beatBox.style.cssText='margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px';
+document.querySelector('section[data-step="3"]').append(beatBox);
+function beatDraw(msg){
+  beatBox.textContent='';el(beatBox,'h3','🎵 Beat par photo badlo');
+  el(beatBox,'p','App gaane ki beat pehchanti hai aur photos beat par badalti hain. Pehle gaana chuniye.');
+  const row=el(beatBox,'div','','chips');
+  [[1,'Har beat par'],[2,'Har 2 beat par'],[4,'Har 4 beat par']].forEach(([v,t])=>btn(row,t,()=>{beatEvery=v;beatDraw(msg)},v===beatEvery?'on':''));
+  btn(beatBox,'🎵 Beat par lagao',async()=>{
+    if(!photos.length){beatDraw('Pehle photo chuniye.');return}
+    if($('mute').checked){beatDraw('"Bina music" band kijiye, tabhi beat milegi.');return}
+    running=true;ready();beatDraw('Beat dhoondh raha hoon…');
+    try{const g=await findBeat(),c=beatApply(g,beatEvery);
+      beatDraw(g.guess?`Gaana nahi chuna, isliye app ki apni dhun (120 beat) par ${c} photos lagi.`:`Beat mili: lagbhag ${g.bpm} per minute. ${c} photos beat par lagi. "Poori reel" se dekhiye.`)}
+    catch(e){beatDraw(e.message||'Beat nahi mil paayi.')}
+    finally{running=false;ready()}},'main');
+  if(msg)el(beatBox,'p',msg);
+  el(beatBox,'p','Beat saaf na lage to Sajao → Samay se photo ka time haath se badal lijiye.').style.opacity='.7';
+}
+beatDraw('');
 goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 16-12 08:14</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 16-12 09:34</p>
 </body>
 </html>
