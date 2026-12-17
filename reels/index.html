@@ -510,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261217-102530';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261217-103605';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -1057,7 +1057,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261217-102530';
+const VER='20261217-103605';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1273,10 +1273,48 @@ function aDraw(){
     catch(_){note.textContent='MP3 nahi ban paayi, dobara try kijiye.'}finally{running=false;ready()}},'');
   el(aBox,'p','Ye gaana kisi bhi reel ke liye zaroori nahi. MP3 alag se bhi rakh sakte hain.').style.opacity='.7'}
 aDraw();
+
+// ---- Caption do: free template captions (no AI, no internet) + a prompt to paste into Claude
+const capBox=document.createElement('div');capBox.style.cssText='border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0';
+document.querySelector('section[data-step="4"]').insertBefore(capBox,$('make'));
+const CAP={
+ 'Birthday':{e:'🎂',tag:['birthdaydecoration','birthdaysetup','balloondecoration','birthdayparty'],l:['{n} ka birthday bana special! 🎈','Happy Birthday {n}! Aapki khushi hamari sajawat 🎉','{n} ke din ko banaya aur bhi rangeen ✨']},
+ 'Anniversary':{e:'💑',tag:['anniversarydecoration','anniversarysetup','romanticdecor','balloondecoration'],l:['Pyaar ke saal ka jashn 💖','Anniversary ko banaya yaadgaar ✨','{n} ki anniversary, sajawat House of Balloons ki 🎈']},
+ 'Baby Shower':{e:'🍼',tag:['babyshowerdecoration','babyshower','babyshowerdecor','balloondecoration'],l:['Naye mehmaan ke swagat ki taiyari 🍼','Baby shower, pyaar bhari sajawat 💕','Ek chhoti si khushi, bade se jashn ke saath 🎈']},
+ 'Welcome Baby':{e:'👶',tag:['welcomebabydecoration','newborndecor','welcomebaby','balloondecoration'],l:['Ghar aaya nanha mehmaan 👶','Welcome home little one 🎈','Nanhe kadam, badi khushiyan ✨']},
+ 'Engagement / Roka':{e:'💍',tag:['engagementdecoration','rokadecoration','ringceremony','balloondecoration'],l:['Do dilon ka naya safar 💍','Roka ya ring ceremony, sajawat humari 🎈','Is khaas din ko banaya aur khaas ✨']},
+ 'Haldi / Mehendi':{e:'🌼',tag:['haldidecoration','mehendidecor','weddingdecor','balloondecoration'],l:['Rang aur khushiyon ka mela 🌼','Haldi ki raunak, sajawat ke saath ✨','Shaadi ki taiyari, shuruaat sajawat se 🎈']},
+ 'Kitty / Party':{e:'🥂',tag:['partydecoration','kittyparty','partysetup','balloondecoration'],l:['Party hui aur bhi shaandaar 🥂','Dosti, hansi aur sajawat 🎈','Chhoti party, badi yaadein ✨']},
+ 'Office / Corporate':{e:'🏢',tag:['officedecoration','corporateevent','eventdecor','balloondecoration'],l:['Office event ko diya naya look 🏢','Celebration jo sab yaad rakhein ✨','Professional sajawat, party wala mood 🎈']}};
+const CAPB=['Aapke ghar par hi poori sajawat, bina jhanjhat ke.','Setup time par, simple aur sundar.','Aapki pasand, hamari mehnat.','Har chhoti khushi ko banate hain khaas.'];
+const CAPC=['Booking ke liye WhatsApp karein: 8766288491 📲','Date book karne ke liye message karein: 8766288491 📲','Abhi book karein, WhatsApp: 8766288491 📲'];
+const capPick=a=>a[Math.floor(Math.random()*a.length)];
+let capOcc='Birthday',capName='',capCity='Gurugram',capN=0;
+function capMake(){const o=CAP[capOcc],n=capName.trim(),line=capPick(o.l).replace('{n} ka','{n} ka'),
+  head=n?line.replace('{n}',n):line.replace(/\{n\}( ka| ke| ki)?,?\s?/g,'').replace(/^(\w)/,c=>c.toUpperCase());
+  const tags=[...o.tag,'houseofballoons','houseofballoonsgurugram',capCity.toLowerCase().replace(/[^a-z0-9]/g,'')+'decorator','reels','instagramreels'].filter((t,i,a)=>t.length>3&&a.indexOf(t)===i).map(t=>'#'+t).join(' ');
+  return `${o.e} ${head}\n\n${capPick(CAPB)}\n${capPick(CAPC)}\n📍 ${capCity}\n\nInstagram: @houseofballoons_gurugram\n\n${tags}`}
+async function capCopy(t,b){try{await navigator.clipboard.writeText(t);b.textContent='✔ Copy ho gaya'}catch(_){const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();try{document.execCommand('copy');b.textContent='✔ Copy ho gaya'}catch(__){b.textContent='Copy nahi hua, ruk kar dabaiye'}ta.remove()}setTimeout(()=>b.textContent=b.dataset.t,2000)}
+function capDraw(list){
+  capBox.textContent='';el(capBox,'h3','✍ Caption do');
+  el(capBox,'p','Instagram ke liye caption aur hashtag. Ye taiyar templates se banta hai, AI nahi, aur internet bhi nahi chahiye.').style.opacity='.7';
+  const sl=el(capBox,'label','Kis mauke ki reel?');sl.style.display='block';const s=document.createElement('select');s.style.cssText='width:100%;padding:10px;margin:6px 0 10px;border-radius:10px';
+  Object.keys(CAP).forEach(k=>{const o=document.createElement('option');o.textContent=k;o.selected=k===capOcc;s.append(o)});s.onchange=()=>capOcc=s.value;sl.append(s);
+  const nl=el(capBox,'label','Naam (khali bhi chhod sakte hain)');nl.style.display='block';const ni=document.createElement('input');ni.type='text';ni.value=capName;ni.style.cssText='width:100%;padding:10px;margin:6px 0 10px;border-radius:10px;box-sizing:border-box';ni.oninput=()=>capName=ni.value;nl.append(ni);
+  const cl=el(capBox,'label','Sheher');cl.style.display='block';const ci=document.createElement('input');ci.type='text';ci.value=capCity;ci.style.cssText='width:100%;padding:10px;margin:6px 0 10px;border-radius:10px;box-sizing:border-box';ci.oninput=()=>capCity=ci.value||'Gurugram';cl.append(ci);
+  const row=el(capBox,'div','','chips');
+  btn(row,list?'🔄 Aur do':'✍ Caption banao',()=>{const out=[];while(out.length<3){const c=capMake();if(!out.includes(c)||out.length&&capN++>20)out.push(c)}capN=0;capDraw(out)},'main');
+  btn(row,'📋 Claude ke liye prompt',async()=>{const p=`Mere House of Balloons (decoration, ${capCity}) ki Instagram reel ke liye 3 alag caption likho. Mauka: ${capOcc}${capName.trim()?', naam: '+capName.trim():''}. Hinglish mein, chhote, 2-3 emoji, aakhir mein booking ke liye WhatsApp 8766288491 aur 15 hashtag.`;const t=el(row,'span');await capCopy(p,t);t.remove();note.textContent='Prompt copy ho gaya. Claude chat mein paste kijiye ✔'},'');
+  const note=el(capBox,'p','');note.setAttribute('role','status');
+  (list||[]).forEach((c,i)=>{const d=el(capBox,'div');d.style.cssText='border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0';
+    const t=el(d,'div',c);t.style.cssText='white-space:pre-wrap;font-size:14px;margin-bottom:8px';
+    const b=btn(d,'📋 Copy',()=>capCopy(c,b),'main');b.dataset.t='📋 Copy'})}
+capDraw(null);
+
 goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 17-12 10:25</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 17-12 10:36</p>
 </body>
 </html>
