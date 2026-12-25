@@ -94,7 +94,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 <p id="total"></p>
 <div id="list"></div>
 </section>
-<section data-step="1">
+<section data-step="1" style="display:none">
 <h2>Style copy (optional)</h2>
 <p>Pehle upar apni photos/videos daalo. Phir pasand wali video chuno: uske cuts ki timing aapki clips par lag jayegi.</p>
 <input type="file" id="ref" accept="video/*">
@@ -510,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261225-105115';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261225-105722';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -1058,7 +1058,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261225-105115';
+const VER='20261225-105722';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1103,8 +1103,8 @@ async function tplApply(only){
   try{for(let i=0;i<photos.length;i++)if(!only||only.has(photos[i]))await tplPut(photos[i],t.clips[i%t.clips.length]);
     $('custom').checked=t.custom}
   finally{running=false;redraw()}}
-const tplBox=document.createElement('section');tplBox.dataset.step='1';document.querySelector('section[data-step="1"]').before(tplBox);
-const saveBox=document.createElement('div');saveBox.style.marginTop='10px';$('make').after(saveBox);
+const tplBox=document.createElement('section');tplBox.style.display='none';tplBox.dataset.step='1';document.querySelector('section[data-step="1"]').before(tplBox);
+const saveBox=document.createElement('div');saveBox.style.marginTop='10px';saveBox.style.display='none';$('make').after(saveBox);
 function tplList(){
   tplBox.textContent='';el(tplBox,'h2','⭐ Mera Template');
   if(tplOn){el(tplBox,'p',`"${tplOn.name}" chuna hua hai ✔ Ab neeche nayi photos daaliye, phir Music aur Banao.`);
@@ -1319,6 +1319,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:51</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:57</p>
 </body>
 </html>
