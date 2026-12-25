@@ -511,7 +511,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261225-120230';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261225-122102';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -1069,7 +1069,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261225-120230';
+const VER='20261225-122102';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1258,34 +1258,45 @@ async function aLoad(f){
   catch(_){aBuf=null;aF=null;aMsg='Is file ki awaaz nahi khuli. Dusri video ya MP3 chuno.'}
   aBusy=false;aDraw()}
 function aStop(){if(aA)aA.pause()}
+let aPk=null;
+function aPeaks(){const d=aBuf.getChannelData(0),n=300,st=Math.max(1,Math.floor(d.length/n)),o=[];let m=0;for(let i=0;i<n;i++){let x=0;for(let j=i*st;j<Math.min(d.length,(i+1)*st);j+=Math.max(1,st>>6))x=Math.max(x,Math.abs(d[j]));o.push(x);m=Math.max(m,x)}return o.map(v=>m?v/m:0)}
 function aDraw(){
   aBox.textContent='';el(aBox,'h3','✂ Awaaz kaato');
-  el(aBox,'p','Kisi bhi video ya gaane se awaaz ka hissa lo. Video chunoge to sirf awaaz aayegi, tasveer nahi.');
-  const inp=el(aBox,'input');inp.type='file';inp.accept='audio/*,video/*';inp.setAttribute('aria-label','Awaaz ki file');inp.onchange=()=>{aStop();if(inp.files[0])aLoad(inp.files[0])};
+  el(aBox,'p','Kisi gaane ya video ka sirf pasandida hissa lo.');
+  const inp=document.createElement('input');inp.type='file';inp.accept='audio/*,video/*';inp.hidden=true;inp.onchange=()=>{aStop();if(inp.files[0])aLoad(inp.files[0]);inp.value=''};aBox.append(inp);
+  const st=(n,t)=>{const h=el(aBox,'p',n+'  '+t);h.style.cssText='font-weight:700;margin:14px 0 6px';return h};
+  st('1️⃣','File chuno');
+  const pick=el(aBox,'div','','chips');btn(pick,aF?'📂 Dusri file chuno':'📂 Gaana ya video chuno',()=>{if(!aBusy&&!running)inp.click()},aF?'':'main');
+  if(aF)el(aBox,'p','Chuni hui: '+aF.name.slice(0,40)).style.opacity='.7';
   if(aMsg)el(aBox,'p',aMsg);
   if(!aBuf)return;
-  const dur=aBuf.duration,info=el(aBox,'p','');
-  const upd=()=>info.textContent=`Hissa: ${aTime(aFrom)} se ${aTime(aTo)} tak · ${(aTo-aFrom).toFixed(1)} sec`;
-  const slide=(label,get,set)=>{const l=el(aBox,'label',label);l.style.display='block';const r=document.createElement('input');r.type='range';r.min=0;r.max=dur;r.step=.1;r.value=get();r.style.width='100%';
-    r.oninput=()=>{set(+r.value);upd()};l.append(r);return r};
-  const r1=slide('Yahan se',()=>aFrom,v=>{aFrom=Math.min(v,aTo-.5);if(+r1.value!==aFrom)r1.value=aFrom}),r2=slide('Yahan tak',()=>aTo,v=>{aTo=Math.max(v,aFrom+.5);if(+r2.value!==aTo)r2.value=aTo});
+  const dur=aBuf.duration;
+  st('2️⃣','Hissa chuno (gulabi hissa lagega)');
+  const cv2=document.createElement('canvas');cv2.width=600;cv2.height=90;cv2.style.cssText='width:100%;height:70px;border-radius:10px;background:#f4e9ee;display:block';aBox.append(cv2);
+  if(!aPk||aPk.b!==aBuf)aPk={b:aBuf,v:aPeaks()};
+  const paint=()=>{const x=cv2.getContext('2d'),W=600,H=90;x.clearRect(0,0,W,H);const a=aFrom/dur*W,b=aTo/dur*W;x.fillStyle='rgba(214,51,108,.22)';x.fillRect(a,0,b-a,H);
+    aPk.v.forEach((v,i)=>{const px=i/aPk.v.length*W,h=Math.max(2,v*H*.9);x.fillStyle=(px>=a&&px<=b)?'#d6336c':'#b9a3ad';x.fillRect(px,(H-h)/2,W/aPk.v.length-1,h)})};
+  const lab1=el(aBox,'p',''),r1=document.createElement('input');r1.type='range';r1.min=0;r1.max=dur;r1.step=.1;r1.value=aFrom;r1.style.width='100%';
+  const lab2=el(aBox,'p',''),r2=document.createElement('input');r2.type='range';r2.min=0;r2.max=dur;r2.step=.1;r2.value=aTo;r2.style.width='100%';
+  aBox.append(r1);lab2.before(r1);aBox.append(r2);
+  const info=el(aBox,'p','');info.style.fontWeight='700';
+  const upd=()=>{lab1.textContent='Kahan se shuru: '+aTime(aFrom);lab2.textContent='Kahan par khatam: '+aTime(aTo);info.textContent=`Kul ${(aTo-aFrom).toFixed(1)} sec ka hissa`;paint()};
+  r1.oninput=()=>{aFrom=Math.min(+r1.value,aTo-.5);r1.value=aFrom;upd()};r2.oninput=()=>{aTo=Math.max(+r2.value,aFrom+.5);r2.value=aTo;upd()};
   upd();
-  const row=el(aBox,'div','','chips'),play=btn(row,'▶ Sunao',()=>{
-    if(!aA.paused){aA.pause();play.textContent='▶ Sunao';return}
-    if(aA.currentTime<aFrom||aA.currentTime>=aTo-.1)aA.currentTime=aFrom;aA.play().catch(()=>{});play.textContent='⏸ Roko';
-    const tick=()=>{if(aA.paused){play.textContent='▶ Sunao';return}if(aA.currentTime>=aTo){aA.pause();play.textContent='▶ Sunao';return}requestAnimationFrame(tick)};tick()},'');
-  btn(row,'⏺ Yahan se',()=>{aFrom=Math.min(aA.currentTime,aTo-.5);r1.value=aFrom;upd()});
-  btn(row,'⏹ Yahan tak',()=>{aTo=Math.max(aA.currentTime,aFrom+.5);r2.value=aTo;upd()});
+  const row=el(aBox,'div','','chips'),play=btn(row,'▶ Ye hissa suno',()=>{
+    if(!aA.paused){aA.pause();play.textContent='▶ Ye hissa suno';return}
+    aA.currentTime=aFrom;aA.play().catch(()=>{});play.textContent='⏹ Roko';
+    const tick=()=>{if(aA.paused){play.textContent='▶ Ye hissa suno';return}if(aA.currentTime>=aTo){aA.pause();play.textContent='▶ Ye hissa suno';return}requestAnimationFrame(tick)};tick()},'main');
+  st('3️⃣','Is hisse ka kya karna hai?');
   const act=el(aBox,'div','','chips'),note=el(aBox,'p','');note.setAttribute('role','status');
-  btn(act,'🎵 Reel mein lagao',()=>{aStop();const f=new File([aWav(aSlice())],'hissa.wav',{type:'audio/wav'});clearAI();musicFile=f;$('mute').checked=false;$('music').value='';
-    musicStatus(`Chuna hua hissa (${aTime(aFrom)}–${aTime(aTo)}) reel mein lag gaya ✔`);note.textContent='Reel mein lag gaya ✔ Ab "Poori reel" se dekhiye.'},'main');
-  btn(act,'⭐ Default banao',async()=>{aStop();try{await defSaveBlob(aWav(aSlice()));defSetMode('custom',(aF.name.replace(/\.[^.]+$/,'').slice(0,30)||'Kata hua gaana')+' (kata hua)');defDraw();note.textContent='Ye hissa ab default gaana hai ✔ Har nayi reel mein lagega.'}catch(_){note.textContent='Default nahi ban paaya, dobara try kijiye.'}},'');
-  btn(act,'💾 MP3 save karo',async()=>{aStop();running=true;ready();
+  btn(act,'✔ Sirf is reel mein lagao',()=>{aStop();const f=new File([aWav(aSlice())],'hissa.wav',{type:'audio/wav'});clearAI();musicFile=f;$('mute').checked=false;$('music').value='';
+    musicStatus(`Chuna hua hissa (${aTime(aFrom)}–${aTime(aTo)}) reel mein lag gaya ✔`);note.textContent='Reel mein lag gaya ✔ Ab "Aage: Banao" dabao.'},'main');
+  btn(act,'⭐ Hamesha ke liye default banao',async()=>{aStop();try{await defSaveBlob(aWav(aSlice()));defSetMode('custom',(aF.name.replace(/\.[^.]+$/,'').slice(0,30)||'Kata hua gaana')+' (kata hua)');defDraw();note.textContent='Ye hissa ab default gaana hai ✔ Har nayi reel mein lagega.'}catch(_){note.textContent='Default nahi ban paaya, dobara try kijiye.'}},'');
+  btn(act,'💾 MP3 phone mein save karo',async()=>{aStop();running=true;ready();
     try{const mp3=await aMp3(aSlice(),p=>note.textContent=`MP3 ban rahi hai… ${p}%`),u=URL.createObjectURL(mp3),a=document.createElement('a'),base=aF.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,40)||'awaaz';
       a.href=u;a.download=`${base} ${aTime(aFrom).replace(':','-')} se ${aTime(aTo).replace(':','-')}.mp3`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
       note.textContent='MP3 save ho gayi ✔ Phone ki "Downloads" mein dekhiye (Files app ya music app mein).'}
-    catch(_){note.textContent='MP3 nahi ban paayi, dobara try kijiye.'}finally{running=false;ready()}},'');
-  el(aBox,'p','Ye gaana kisi bhi reel ke liye zaroori nahi. MP3 alag se bhi rakh sakte hain.').style.opacity='.7'}
+    catch(_){note.textContent='MP3 nahi ban paayi, dobara try kijiye.'}finally{running=false;ready()}},'')}
 aDraw();
 
 // ---- Default gaana: "Jashn ka jadoo" plays on every reel unless the user removes or changes it
@@ -1417,6 +1428,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 12:02</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 12:21</p>
 </body>
 </html>
