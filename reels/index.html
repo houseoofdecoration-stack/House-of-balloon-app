@@ -64,10 +64,10 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 .strip .plus{border:2px dashed var(--acc);font-size:22px}
 .tabs{display:flex;background:var(--bg);border-radius:12px;padding:4px}
 .tabs button{flex:1;border:0;padding:4px 0;font-size:11px;color:var(--ink)}.tabs b{display:block;font-size:19px;font-weight:400}.tabs button.on{background:var(--acc);color:#fff}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:330px;overflow-y:auto}
-.tile{position:relative;min-width:0}.tile>button:first-child{width:100%;padding:0;border:3px solid transparent;border-radius:9px;color:var(--ink);font-size:10px;line-height:1.2}
-.tile.on>button:first-child{border-color:var(--acc)}.tile canvas{width:100%;height:auto;display:block;border-radius:6px}.tile span{display:block;padding:2px 0;min-height:2.6em}
-.tile .x{position:absolute;top:3px;right:3px;width:24px;height:24px;padding:0;border:0;border-radius:12px;background:#000a;color:#fff;font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tile{position:relative;min-width:0}.tile>button:first-child{width:100%;padding:0;border:2px solid transparent;border-radius:8px;color:var(--ink);font-size:9px;line-height:1.15}
+.tile.on>button:first-child{border-color:var(--acc)}.tile canvas{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center 40%;display:block;border-radius:6px}.tile span{display:block;padding:1px 0;min-height:2.3em;overflow:hidden}
+.tile .x{position:absolute;top:2px;right:2px;width:20px;height:20px;padding:0;border:0;border-radius:10px;background:#000a;color:#fff;font-size:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{flex:1 1 40%;padding:8px 6px;font-size:14px}.chips button.on{background:var(--acc);color:#fff}
 .toast{position:fixed;left:12px;right:12px;bottom:80px;background:#000e;color:#fff;border-radius:12px;padding:10px;font-size:14px;z-index:9;text-align:center}
 .playrow{margin-top:6px}.playrow button{background:var(--acc);color:#fff;font-weight:600}
@@ -510,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261225-103805';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261225-104438';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -711,7 +711,7 @@ $('ref').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||r
   }catch(_){M.textContent='Ye video nahi khuli, MP4 try karo.'}
   finally{URL.revokeObjectURL(url);running=false;renderList();draw(0)}};
 $('undo').onclick=()=>{if(running||!original)return;photos=original;original=null;$('undo').hidden=true;$('refMsg').textContent='Style hata diya.';renderList();draw(0)};
-const EFFECTS=[['','Koi effect nahi'],['jump','Jump cut'],['zin','Zoom in'],['zout','Zoom out'],['panr','Pan: baayein se daayein'],['panl','Pan: daayein se baayein'],['bw','Black and white'],['warm','Garam rang'],['shake','Shake'],['beat','Beat zoom'],['glitch','RGB glitch'],['glow','Dreamy glow'],['vhs','Retro VHS'],['leak','Light leak'],['cine','Cinematic shade'],['confetti','Confetti'],['spark','Sparkle'],['mirror','Mirror'],['balloons','Udte balloons'],['hearts','Dil'],['bokeh','Bokeh lights'],['gold','Golden chamak'],['fire','Aatishbazi'],['vivid','Chamakdar rang'],['cool','Thanda blue rang'],['zblur','Zoom blur'],['triple','Teen split']];
+const EFFECTS=[['','Koi effect nahi'],['jump','Jump cut'],['zin','Zoom in'],['zout','Zoom out'],['panr','Pan ➡ daayein'],['panl','Pan ⬅ baayein'],['bw','Black and white'],['warm','Garam rang'],['shake','Shake'],['beat','Beat zoom'],['glitch','RGB glitch'],['glow','Dreamy glow'],['vhs','Retro VHS'],['leak','Light leak'],['cine','Cinematic shade'],['confetti','Confetti'],['spark','Sparkle'],['mirror','Mirror'],['balloons','Udte balloons'],['hearts','Dil'],['bokeh','Bokeh lights'],['gold','Golden chamak'],['fire','Aatishbazi'],['vivid','Chamakdar rang'],['cool','Thanda blue rang'],['zblur','Zoom blur'],['triple','Teen split']];
 function pill(text,y,size,bg,fg){g.font=`700 ${size}px system-ui,sans-serif`;const w=g.measureText(text).width+70,h=size*1.7;
   g.fillStyle=bg;g.beginPath();if(g.roundRect)g.roundRect((W-w)/2,y-h/2,w,h,h/2);else g.rect((W-w)/2,y-h/2,w,h);g.fill();
   g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,y+2)}
@@ -1058,7 +1058,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261225-103805';
+const VER='20261225-104438';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1319,6 +1319,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:38</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:44</p>
 </body>
 </html>
