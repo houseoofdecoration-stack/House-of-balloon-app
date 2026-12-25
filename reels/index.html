@@ -74,7 +74,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 .viewbox{margin-top:8px;font-size:14px;font-weight:600}.viewbox input{width:100%;accent-color:var(--acc)}.viewbox .chips button{flex:1 1 0;padding:6px 2px;font-size:13px}
 .zoomer{display:block;font-size:14px;font-weight:600;margin-top:6px}.zoomer input{width:100%;accent-color:var(--acc)}
 .playdot{background:var(--acc);color:#fff;font-weight:600;margin-top:8px;width:100%}
-.chips.tr button{flex:1 1 28%;font-size:13px}
+.chips.tr{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px;-webkit-overflow-scrolling:touch}.chips.tr button{flex:none;white-space:nowrap;padding:8px 14px;font-size:13px;scroll-snap-align:start}
 </style>
 </head>
 <body>
@@ -510,7 +510,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261225-104438';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261225-104737';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -544,7 +544,7 @@ addEventListener('message',async e=>{
   else if(d.hob==='done'){const p=bgClip;try{while(running)await new Promise(ok=>setTimeout(ok,300));await bgApply(p,d.blob);bgF.contentWindow.postMessage({hob:'applied'},location.origin)}catch(_){alertLine('Naya background reel mein nahi lag paaya, dobara try karo.')}}
 });
 function renderDeco(){
-  const D=$('deco'),stripAt=D.querySelector('.strip')?.scrollLeft||0,tilesAt=D.querySelector('.tiles')?.scrollTop||0;
+  const D=$('deco'),stripAt=D.querySelector('.strip')?.scrollLeft||0,tilesAt=D.querySelector('.tiles')?.scrollTop||0,trAt=D.querySelector('.chips.tr')?.scrollLeft;
   stopPeek();D.textContent='';
   if(!photos.length){el(D,'p','Pehle photo ya video chuno.');btn(D,'＋ Photo / video jodo',()=>{insertAt=0;$('photos').click()},'main');bgSync();return}
   sel=Math.max(0,Math.min(sel,photos.length-1));const p=photos[sel];
@@ -568,7 +568,7 @@ function renderDeco(){
   tabs.forEach(([k,i,t])=>{const b=btn(bar,'',()=>{tab=k;renderDeco()},k===tab?'on':'');el(b,'b',i);b.append(t)});
   const P=el(D,'div','','panel');
   if(tab==='fx'){fxTab(P,p);const T=P.querySelector('.tiles');if(T)T.scrollTop=tilesAt}
-  else if(tab==='tr')trTab(P,p,sel);
+  else if(tab==='tr'){trTab(P,p,sel);const R=P.querySelector('.chips.tr');if(R){if(trAt!=null)R.scrollLeft=trAt;else{const on=R.querySelector('.on');if(on)R.scrollLeft=Math.max(0,on.offsetLeft-12)}}}
   else if(tab==='sn')sfxTab(P,p);
   else if(tab==='time')timeTab(P,p,sel);
   else if(tab==='bg')bgTab(P,p);
@@ -1058,7 +1058,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261225-104438';
+const VER='20261225-104737';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1319,6 +1319,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:44</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:47</p>
 </body>
 </html>
