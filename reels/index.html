@@ -46,6 +46,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 .ph div.row{display:flex;gap:4px;margin-top:4px}
 .ph button{flex:1;padding:4px 0;font-size:13px}
 #stage,#out{width:100%;max-width:300px;display:block;margin:8px auto;border-radius:12px;background:#000;aspect-ratio:9/16}
+#stage{width:auto;height:min(23vh,300px);max-width:100%;margin:4px auto}
 [hidden]{display:none!important}
 .fxlist{max-height:300px;overflow-y:auto;border:1px solid #8886;border-radius:10px;padding:6px}
 .fxrow{display:flex;gap:6px;margin:4px 0}.fxrow button:first-child{flex:1;text-align:left}.fxrow button+button{flex:0 0 48px;width:48px}
@@ -54,7 +55,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 #steps button{flex:1;border:0;border-bottom:3px solid var(--line);border-radius:0;padding:9px 0;font-size:13px;font-weight:700;color:var(--mut)}
 #steps button.on{border-color:var(--acc);color:var(--acc)}
 #nav{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:3}#nav button{flex:1;margin:0}
-.peek{width:auto;height:33vh;aspect-ratio:9/16;display:block;margin:0 auto;border-radius:10px;background:#000}
+.peek{width:auto;height:24vh;aspect-ratio:9/16;display:block;margin:0 auto;border-radius:10px;background:#000}
 .focus{width:auto;height:44vh;aspect-ratio:9/16;display:block;margin:0 auto;border-radius:10px;background:#000}
 .focus canvas{width:100%;height:100%}.focus{margin-bottom:6px}
 .strip{display:flex;gap:6px;overflow-x:auto;margin:6px 0;justify-content:safe center}
@@ -65,7 +66,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 .tabs{display:flex;background:var(--bg);border-radius:12px;padding:4px}
 .tabs button{flex:1;border:0;padding:4px 0;font-size:11px;color:var(--ink)}.tabs b{display:block;font-size:19px;font-weight:400}.tabs button.on{background:var(--acc);color:#fff}
 .tiles{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-.tile{position:relative;flex:none;width:84px;scroll-snap-align:start}.tile>button:first-child{width:100%;padding:0;border:2px solid transparent;border-radius:8px;color:var(--ink);font-size:9px;line-height:1.15}
+.tile{position:relative;flex:none;width:72px;scroll-snap-align:start}.chips.mini{margin:4px 0}.chips.mini button{flex:1 1 0;padding:6px 4px;font-size:13px;white-space:nowrap}.tile>button:first-child{width:100%;padding:0;border:2px solid transparent;border-radius:8px;color:var(--ink);font-size:9px;line-height:1.15}
 .tile.on>button:first-child{border-color:var(--acc)}.tile canvas{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center 40%;display:block;border-radius:6px}.tile span{display:block;padding:1px 0;min-height:2.3em;overflow:hidden}
 .tile .x{position:absolute;top:2px;right:2px;width:20px;height:20px;padding:0;border:0;border-radius:10px;background:#000a;color:#fff;font-size:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{flex:1 1 40%;padding:8px 6px;font-size:14px}.chips button.on{background:var(--acc);color:#fff}
@@ -370,7 +371,7 @@ function revFrame(p,i){
 // how far into the clip we are, when the speed is ramping
 function srcQ(p,u){const f=ramps[p.speed];if(!f)return u;const goal=u*stretch[p.speed]*200;let a=0;for(let i=0;i<200;i++){const s=1/f((i+.5)/200);if(a+s>=goal)return (i+(goal-a)/s)/200;a+=s}return 1}
 // effects the user has crossed out of the list, remembered on this phone
-let hidden=[];try{hidden=JSON.parse(localStorage.getItem('hobHidden'))||[]}catch(_){}
+let fxHid=false,hidden=[];try{hidden=JSON.parse(localStorage.getItem('hobHidden'))||[]}catch(_){}
 function saveHidden(){try{localStorage.setItem('hobHidden',JSON.stringify(hidden))}catch(_){}}
 // sound effects made on the phone itself, no files needed
 const SFX=[['','Koi sound effect nahi'],['rewind','Rewind / tape scratch (kich-kich)'],['whoosh','Whoosh (hawa)'],['pop','Pop'],['click','Camera click'],['riser','Riser + bass drop']];
@@ -510,7 +511,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261225-105722';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261225-112829';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -613,13 +614,19 @@ function fxTab(P,p){
   EFFECTS.filter(([v])=>!v||v===cur||!hidden.includes(v)).forEach(([v,name])=>{const box=el(T,'div','','tile'+(v===cur?' on':''));
     const b=btn(box,'',()=>set(v));b.setAttribute('aria-label',name);const c=document.createElement('canvas');c.width=108;c.height=192;c.getContext('2d').drawImage(map[v],0,0);b.append(c);el(b,'span',name);
     if(v&&v!==cur)btn(box,'✕',()=>{hidden.push(v);saveHidden();renderDeco()},'x').setAttribute('aria-label',name+' list se hatao')});
-  if(hidden.length)btn(P,`↩ Hataye hue ${hidden.length} effect wapas lao`,()=>{hidden=[];saveHidden();renderDeco()},'add');
+  const acts=el(P,'div','','chips mini');
+  if(!p.video&&(!p.steps||p.steps.length<4))btn(acts,'＋ Dusra effect',()=>{
+    if(!p.steps){const half=Math.max(1.5,p.secs/2);p.steps=[{e:p.fxName||'',s:half},{e:'',s:half}]}else p.steps.push({e:'',s:2});fxStep=p.steps.length-1;sum();done()});
+  if(!p.steps&&p.fxName)btn(acts,'✕ Ye effect hatao',()=>{p.fxName='';done()});
+  if(hidden.length)btn(acts,`↩ Hataye hue (${hidden.length})`,()=>{fxHid=!fxHid;renderDeco()},fxHid?'on':'');
+  if(fxHid&&hidden.length){const H=el(P,'div','','tiles'),back=v=>{hidden=hidden.filter(x=>x!==v);saveHidden();if(!hidden.length)fxHid=false;renderDeco()};
+    hidden.slice().forEach(v=>{const nm=(EFFECTS.find(e=>e[0]===v)||[v,v])[1],box=el(H,'div','','tile'),b=btn(box,'',()=>back(v));b.setAttribute('aria-label',nm+' wapas lao');
+      const c=document.createElement('canvas');c.width=108;c.height=192;c.getContext('2d').drawImage(map[v],0,0);b.append(c);el(b,'span','↩ '+nm)});
+    btn(P,'↩ Sab wapas lao',()=>{hidden=[];fxHid=false;saveHidden();renderDeco()},'add')}
   if(p.steps){const x=p.steps[fxStep];
     slider(P,`Effect ${fxStep+1} kitne sec`,.5,8,x.s,v=>{x.s=v;sum();$('custom').checked=true;return v});
     btn(P,`✕ Effect ${fxStep+1} hatao`,()=>{p.steps.splice(fxStep,1);fxStep=0;if(p.steps.length<2){p.fxName=p.steps[0].e;p.secs=Math.max(1,p.steps[0].s);delete p.steps}else sum();done()});
-  }else if(p.fxName)btn(P,'✕ Effect hatao',()=>{p.fxName='';done()});
-  if(!p.video&&(!p.steps||p.steps.length<4))btn(P,'＋ Iske baad dusra effect',()=>{
-    if(!p.steps){const half=Math.max(1.5,p.secs/2);p.steps=[{e:p.fxName||'',s:half},{e:'',s:half}]}else p.steps.push({e:'',s:2});fxStep=p.steps.length-1;sum();done()},'add');
+  }
 }
 function chips(P,opts,val,fn){const row=el(P,'div','','chips');opts.forEach(([v,t])=>btn(row,t,()=>fn(v),v===val?'on':''));return row}
 function trTab(P,p,i){
@@ -1058,7 +1065,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261225-105722';
+const VER='20261225-112829';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1319,6 +1326,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 10:57</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 11:28</p>
 </body>
 </html>
