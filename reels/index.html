@@ -511,7 +511,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261225-112829';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261225-113505';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -554,6 +554,8 @@ function renderDeco(){
   tabs.push(['time','⏱',p.video?'Video':'Samay']);
   tabs.push(['bg','🪄','Background']);
   if(!tabs.some(t=>t[0]===tab))tab='fx';
+  const bar=el(D,'div','','tabs');
+  tabs.forEach(([k,i,t])=>{const b=btn(bar,'',()=>{tab=k;renderDeco()},k===tab?'on':'');el(b,'b',i);b.append(t)});
   let peek=null;
   if(tab!=='dot'){peek=el(D,'canvas','','peek');peek.width=270;peek.height=480}
   else dotUI(D,p);
@@ -565,8 +567,6 @@ function renderDeco(){
     b.setAttribute('aria-label',`${i+1} number ${q.video?'video':'photo'}`);b.append(miniThumb(q));el(b,'i',`${i+1} · ${len(q).toFixed(0)}s`)});
   btn(strip,'＋',()=>{insertAt=sel+1;$('photos').click()},'th plus').setAttribute('aria-label','Photo ya video jodo');
   strip.scrollLeft=stripAt;
-  const bar=el(D,'div','','tabs');
-  tabs.forEach(([k,i,t])=>{const b=btn(bar,'',()=>{tab=k;renderDeco()},k===tab?'on':'');el(b,'b',i);b.append(t)});
   const P=el(D,'div','','panel');
   if(tab==='fx'){fxTab(P,p);const T=P.querySelector('.tiles');if(T){if(tilesAt!=null)T.scrollLeft=tilesAt;else{const on=T.querySelector('.tile.on');if(on)T.scrollLeft=Math.max(0,on.offsetLeft-12)}}}
   else if(tab==='tr'){trTab(P,p,sel);const R=P.querySelector('.chips.tr');if(R){if(trAt!=null)R.scrollLeft=trAt;else{const on=R.querySelector('.on');if(on)R.scrollLeft=Math.max(0,on.offsetLeft-12)}}}
@@ -1065,7 +1065,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261225-112829';
+const VER='20261225-113505';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1326,6 +1326,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 11:28</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 25-12 11:35</p>
 </body>
 </html>
