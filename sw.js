@@ -1,9 +1,15 @@
-/* House of Balloons CRM service worker – v18: field alarm push */
-const C="hob-shell-4";
-self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["./","icon-192.png"])).catch(()=>{}))});
+/* House of Balloons CRM service worker – v19: app phone ki copy se turant khule, naya version peeche se */
+const C="hob-shell-5";
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll([new Request("./",{cache:"reload"}),"icon-192.png"])).catch(()=>{}))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);if(r.method!=="GET"||u.origin!==location.origin)return;
-  e.respondWith(fetch(r,{cache:"no-store"}).then(x=>{if(x.ok){const y=x.clone();caches.open(C).then(c=>c.put(r,y))}return x}).catch(()=>caches.match(r).then(m=>m||caches.match("./"))))});
+  const net=()=>fetch(r.mode==="navigate"?r.url:r,{cache:"no-cache"}).then(x=>{if(x.ok&&!x.redirected){const y=x.clone();e.waitUntil(caches.open(C).then(c=>c.put(r.mode==="navigate"?r.url:r,y)).catch(()=>{}))}return x});
+  const old=()=>caches.match(r.url).then(m=>m||(r.mode==="navigate"?caches.match("./"):undefined));
+  if(r.mode!=="navigate"){e.respondWith(net().catch(()=>old().then(m=>m||Response.error())));return}
+  const n=net();e.waitUntil(n.catch(()=>{}));
+  /* refresh dabaya (reload) = pehle naya, 4 sec tak na aaye to phone wali copy. Aam khulna = turant phone wali copy */
+  const rel=r.cache==="no-cache"||r.cache==="reload";
+  e.respondWith(old().then(m=>{if(!m)return n;if(!rel)return m;return Promise.race([n.catch(()=>m),new Promise(z=>setTimeout(()=>z(m),4000))])}))});
 self.addEventListener("push",e=>{let d={};try{d=e.data.json()}catch(x){try{d={body:e.data.text()}}catch(y){}}
   const o={body:d.body||"",icon:"icon-192.png",badge:"icon-192.png",tag:d.tag||"hob",renotify:true,requireInteraction:!!d.alarm,
     vibrate:d.alarm?[900,300,900,300,900,300,900,300,900]:[200,100,200],data:{url:d.url||"./",ack:d.ack||""}};
