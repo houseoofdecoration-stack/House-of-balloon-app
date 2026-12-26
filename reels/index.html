@@ -511,7 +511,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261226-080838';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261226-082032';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -1071,7 +1071,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261226-080838';
+const VER='20261226-082032';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1482,33 +1482,53 @@ function fxFill(orig,mask){
   bx.globalCompositeOperation='destination-in';bx.drawImage(fm,0,0);
   const out=mk(W0,H0),ox=out.getContext('2d');ox.drawImage(orig,0,0);ox.drawImage(big,0,0);return out}
 function fxBrush(p){
-  const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:9999;background:#111;display:flex;flex-direction:column;align-items:center;color:#fff;font:15px system-ui,sans-serif';
-  const top=el(o,'div','Jo hissa hatana hai (dhabba / silwat / kapda) us par ungli se ghero. Zyada bada mat ghero, sirf wahi jagah.');top.style.cssText='padding:10px 14px;text-align:center;line-height:1.35';
-  const img=p.orig,box=el(o,'div');box.style.cssText='position:relative;flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0';
-  const wrap=el(box,'div');wrap.style.cssText='position:relative;touch-action:none';
+  const o=document.createElement('div');o.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;z-index:9999;background:#111;display:flex;flex-direction:column;align-items:center;color:#fff;font:15px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden';
+  // browser ka apna zoom band, taaki button kabhi bahar na jayein; zoom/khiskana yahin app ke andar hota hai
+  const vp=document.querySelector('meta[name=viewport]'),vpOld=vp&&vp.content;if(vp)vp.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
+  const top=el(o,'div','Jo hissa hatana hai us par ungli se ghero. Zoom: do ungli se failao, ya neeche 🔍＋ dabao.');top.style.cssText='padding:8px 12px;text-align:center;line-height:1.3;font-size:14px;flex:none';
+  const img=p.orig,box=el(o,'div');box.style.cssText='position:relative;flex:1;width:100%;min-height:0;overflow:hidden;touch-action:none';
+  const wrap=el(box,'div');wrap.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none';
   const cv1=el(wrap,'canvas'),cv2=el(wrap,'canvas');
-  const fit=()=>{const mw=innerWidth-8,mh=innerHeight-190,k=Math.min(mw/img.width,mh/img.height),w=Math.round(img.width*k),h=Math.round(img.height*k);
-    for(const c of [cv1,cv2]){c.width=w;c.height=h;c.style.cssText=`display:block;width:${w}px;height:${h}px;${c===cv2?'position:absolute;left:0;top:0;touch-action:none':''}`}
-    cv1.getContext('2d').drawImage(img,0,0,w,h);paint()};
-  let size=26,strokes=[],cur=null;
+  let sc=1,tx=0,ty=0,bw=0,bh=0,mode='draw',size=26,strokes=[],cur=null;
+  const clamp=()=>{const bx=box.clientWidth,by=box.clientHeight,w=bw*sc,h=bh*sc;
+    tx=w<=bx?(bx-w)/2:Math.min(0,Math.max(bx-w,tx));ty=h<=by?(by-h)/2:Math.min(0,Math.max(by-h,ty))};
+  const apply=()=>{clamp();wrap.style.transform=`translate(${tx}px,${ty}px) scale(${sc})`;zl.textContent=sc>1.02?Math.round(sc*100)+'%':''};
+  const zoomAt=(f,cx,cy)=>{const n=Math.min(8,Math.max(1,sc*f)),k=n/sc;tx=cx-(cx-tx)*k;ty=cy-(cy-ty)*k;sc=n;apply()};
+  const fit=()=>{const mw=box.clientWidth-8,mh=box.clientHeight-8;if(mw<50||mh<50)return;const k=Math.min(mw/img.width,mh/img.height);bw=Math.round(img.width*k);bh=Math.round(img.height*k);
+    for(const c of [cv1,cv2]){c.width=bw;c.height=bh;c.style.cssText=`display:block;width:${bw}px;height:${bh}px;${c===cv2?'position:absolute;left:0;top:0;touch-action:none':''}`}
+    cv1.getContext('2d').drawImage(img,0,0,bw,bh);sc=1;strokes=strokes.map(s=>s);paint();apply()};
   const paint=()=>{const x=cv2.getContext('2d');x.clearRect(0,0,cv2.width,cv2.height);x.lineCap=x.lineJoin='round';x.strokeStyle='rgba(255,40,120,.55)';
     for(const s of strokes){x.lineWidth=s.w;x.beginPath();s.pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));if(s.pts.length===1)x.lineTo(s.pts[0][0]+.1,s.pts[0][1]);x.stroke()}};
   const pos=e=>{const r=cv2.getBoundingClientRect();return [(e.clientX-r.left)*cv2.width/r.width,(e.clientY-r.top)*cv2.height/r.height]};
-  cv2.onpointerdown=e=>{e.preventDefault();cv2.setPointerCapture(e.pointerId);cur={w:size,pts:[pos(e)]};strokes.push(cur);paint()};
-  cv2.onpointermove=e=>{if(!cur)return;e.preventDefault();cur.pts.push(pos(e));paint()};
-  cv2.onpointerup=cv2.onpointercancel=()=>{cur=null};
-  const lab=el(o,'label','Brush ka size');lab.style.cssText='display:flex;gap:10px;align-items:center;width:min(92%,420px);margin:6px 0';
-  const rg=document.createElement('input');rg.type='range';rg.min=8;rg.max=70;rg.value=size;rg.style.flex='1';rg.oninput=()=>size=+rg.value;lab.append(rg);
-  const row=el(o,'div');row.style.cssText='display:flex;gap:8px;width:min(92%,420px);padding:0 0 16px';
-  const mkb=(t,fn,main)=>{const b=el(row,'button',t);b.type='button';b.style.cssText=`flex:1;padding:13px 4px;border-radius:12px;border:1px solid #d6336c;font-size:15px;font-weight:600;background:${main?'#d6336c':'transparent'};color:#fff`;b.onclick=fn;return b};
-  mkb('↩ Peeche',()=>{strokes.pop();paint()});mkb('✕ Band',()=>close());
-  const go=mkb('✔ Hatao',async()=>{if(!strokes.length)return close();go.textContent='Ho raha hai…';go.disabled=true;await new Promise(r=>setTimeout(r,30));
+  const ptr=new Map();let g0=null;
+  const gesture=()=>{const a=[...ptr.values()];if(a.length<2)return null;const dx=a[0][0]-a[1][0],dy=a[0][1]-a[1][1];return {d:Math.hypot(dx,dy)||1,cx:(a[0][0]+a[1][0])/2,cy:(a[0][1]+a[1][1])/2}};
+  const bpos=e=>{const r=box.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  box.onpointerdown=e=>{e.preventDefault();try{box.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,bpos(e));
+    if(ptr.size>=2){if(cur){strokes.pop();cur=null;paint()}g0=gesture();return}
+    if(mode==='draw'){cur={w:size/sc,pts:[pos(e)]};strokes.push(cur);paint()}else g0={px:ptr.get(e.pointerId)[0],py:ptr.get(e.pointerId)[1],tx,ty}};
+  box.onpointermove=e=>{if(!ptr.has(e.pointerId))return;e.preventDefault();ptr.set(e.pointerId,bpos(e));
+    if(ptr.size>=2){const g=gesture();if(g0&&g0.d){const f=g.d/g0.d;zoomAt(f,g.cx,g.cy);tx+=g.cx-g0.cx;ty+=g.cy-g0.cy;apply()}g0=g;return}
+    if(mode==='draw'){if(cur){cur.pts.push(pos(e));paint()}}else if(g0&&g0.px!==undefined){const q=ptr.get(e.pointerId);tx=g0.tx+q[0]-g0.px;ty=g0.ty+q[1]-g0.py;apply()}};
+  const up=e=>{ptr.delete(e.pointerId);cur=null;g0=ptr.size>=2?gesture():null;if(ptr.size===1&&mode==='pan'){const q=[...ptr.values()][0];g0={px:q[0],py:q[1],tx,ty}}};
+  box.onpointerup=box.onpointercancel=up;
+  box.onwheel=e=>{e.preventDefault();const r=bpos(e);zoomAt(e.deltaY<0?1.25:.8,r[0],r[1])};
+  const lab=el(o,'label','Brush');lab.style.cssText='display:flex;gap:10px;align-items:center;width:min(94%,440px);margin:4px 0 2px;flex:none';
+  const rg=document.createElement('input');rg.type='range';rg.min=6;rg.max=70;rg.value=size;rg.style.flex='1';rg.oninput=()=>size=+rg.value;lab.append(rg);
+  const zl=el(lab,'span','');zl.style.cssText='min-width:44px;text-align:right;font-size:13px;opacity:.8';
+  const mkrow=()=>{const r=el(o,'div');r.style.cssText='display:flex;gap:6px;width:min(94%,440px);padding:3px 0;flex:none';return r};
+  const mkb=(row,t,fn,main)=>{const b=el(row,'button',t);b.type='button';b.style.cssText=`flex:1;padding:11px 2px;border-radius:12px;border:1px solid #d6336c;font-size:14px;font-weight:600;background:${main?'#d6336c':'transparent'};color:#fff;touch-action:manipulation`;b.onclick=fn;return b};
+  const r1=mkrow(),r2=mkrow();r2.style.paddingBottom='max(12px,env(safe-area-inset-bottom))';
+  const mb=mkb(r1,'✋ Khiskao',()=>{mode=mode==='draw'?'pan':'draw';mb.textContent=mode==='draw'?'✋ Khiskao':'✏ Ghero';mb.style.background=mode==='pan'?'#3b4a8a':'transparent'});
+  mkb(r1,'🔍＋',()=>zoomAt(1.5,box.clientWidth/2,box.clientHeight/2));mkb(r1,'🔍－',()=>zoomAt(1/1.5,box.clientWidth/2,box.clientHeight/2));
+  mkb(r1,'↩ Peeche',()=>{strokes.pop();paint()});
+  mkb(r2,'✕ Band',()=>close());
+  const go=mkb(r2,'✔ Hatao',async()=>{if(!strokes.length)return close();go.textContent='Ho raha hai…';go.disabled=true;await new Promise(r=>setTimeout(r,30));
     try{const k=img.width/cv2.width,m=mk(img.width,img.height),x=m.getContext('2d');x.lineCap=x.lineJoin='round';x.strokeStyle='#fff';
       for(const s of strokes){x.lineWidth=s.w*k*1.25;x.beginPath();s.pts.forEach(([a,b],i)=>i?x.lineTo(a*k,b*k):x.moveTo(a*k,b*k));if(s.pts.length===1)x.lineTo(s.pts[0][0]*k+.1,s.pts[0][1]*k);x.stroke()}
       await fxPut(p,fxFill(img,m));close(true)}catch(_){go.textContent='Nahi hua, dobara try karo';go.disabled=false}},true);
-  const onResize=()=>fit();addEventListener('resize',onResize);
-  function close(done){removeEventListener('resize',onResize);o.remove();document.documentElement.style.overflow='';if(done){renderDeco();redraw&&0}}
-  document.documentElement.style.overflow='hidden';document.body.append(o);fit()}
+  const ro=new ResizeObserver(()=>{const keep=strokes;fit();strokes=keep;paint()});
+  function close(done){ro.disconnect();o.remove();if(vp&&vpOld!=null)vp.content=vpOld;if(done)renderDeco()}
+  document.body.append(o);ro.observe(box);fit()}
 function fixTab(P,p){
   const r=fxCheck(p);
   el(P,'p','1️⃣ Photo ki jaanch').style.fontWeight='700';
@@ -1532,6 +1552,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 08:08</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 08:20</p>
 </body>
 </html>
