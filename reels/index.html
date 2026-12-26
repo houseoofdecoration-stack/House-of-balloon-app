@@ -511,7 +511,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261226-213032';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261226-230205';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -561,7 +561,8 @@ function renderDeco(){
   if(tab!=='dot'){peek=el(D,'canvas','','peek');peek.width=270;peek.height=480}
   else dotUI(D,p);
   if(peek){const row=el(D,'div','','row playrow');
-    for(const [one,label] of [[true,'▶ Ye clip chalao'],[false,'▶ Poori reel']]){const b=el(row,'button',label);b.onclick=()=>playHere(one,b)}}
+    for(const [one,label] of [[true,'▶ Ye clip chalao'],[false,'▶ Poori reel']]){const b=el(row,'button',label);b.onclick=()=>playHere(one,b)}
+    const fb=el(row,'button','⛶ Bada');fb.onclick=()=>peekFull();peek.onclick=()=>peekFull();peek.style.cursor='zoom-in'}
   if(!p.video)viewUI(D,p);
   const strip=el(D,'div','','strip');
   photos.forEach((q,i)=>{const b=btn(strip,'',()=>{sel=i;fxStep=0;renderDeco()},i===sel?'th on':'th');
@@ -593,7 +594,20 @@ function startPeek(c,p){
     const t=at+(((performance.now()-t0)/1000)%Math.max(.3,len(p)));
     if(p.video&&!p.reverse){const v=p.video;if(v.currentTime>=p.end-.05||v.ended||v.currentTime<p.start-.1){v.currentTime=p.start;v.play().catch(()=>{})}
       const r=ramps[p.speed]?ramps[p.speed](Math.max(0,Math.min(1,(v.currentTime-p.start)/(p.end-p.start)))):+p.speed||1,q=Math.round(r*5)/5;if(v.playbackRate!==q)v.playbackRate=q}
-    g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);clip(t);if(!oldCard)glassCard();x.drawImage(cv,0,0,270,480)})(t0);
+    g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);clip(t);if(!oldCard)glassCard();x.drawImage(cv,0,0,270,480);if(peekFS)peekFS.getContext('2d').drawImage(cv,0,0,peekFS.width,peekFS.height)})(t0);
+}
+let peekFS=null;
+// poori screen par chalta hua preview (browser ka fullscreen bhi try karta hai)
+function peekFull(){
+  if(peekFS)return;
+  const o=document.createElement('div');o.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;z-index:9998;background:#000;display:flex;align-items:center;justify-content:center;touch-action:manipulation';
+  const c=document.createElement('canvas');c.width=540;c.height=960;
+  const fit=()=>{const k=Math.min(innerWidth/540,innerHeight/960);c.style.cssText=`width:${Math.floor(540*k)}px;height:${Math.floor(960*k)}px;display:block;background:#000`};fit();
+  const x=document.createElement('button');x.type='button';x.textContent='✕ Band';x.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.55);color:#fff;font:600 15px system-ui,sans-serif;z-index:2';
+  let done=false;const close=()=>{if(done)return;done=true;peekFS=null;removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fsc);o.remove();try{if(document.fullscreenElement)document.exitFullscreen()}catch(_){}};
+  const fsc=()=>{if(!document.fullscreenElement)close()};
+  x.onclick=close;c.onclick=close;o.append(c,x);document.body.append(o);peekFS=c;addEventListener('resize',fit);
+  try{const r=o.requestFullscreen&&o.requestFullscreen();if(r&&r.then)r.then(()=>document.addEventListener('fullscreenchange',fsc)).catch(()=>{})}catch(_){}
 }
 function stopPeek(){peekId++;photos.forEach(p=>{if(p.video&&!running)p.video.pause()})}
 // one picture per effect, drawn once for each clip
@@ -1071,7 +1085,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261226-213032';
+const VER='20261226-230205';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1552,6 +1566,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 21:30</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 23:02</p>
 </body>
 </html>
