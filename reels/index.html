@@ -512,7 +512,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261226-231346';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261226-232023';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -605,9 +605,13 @@ function peekFull(){
   const c=document.createElement('canvas');c.width=540;c.height=960;
   const fit=()=>{const k=Math.min(innerWidth/540,innerHeight/960);c.style.cssText=`width:${Math.floor(540*k)}px;height:${Math.floor(960*k)}px;display:block;background:#000`};fit();
   const x=document.createElement('button');x.type='button';x.textContent='✕ Band';x.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.55);color:#fff;font:600 15px system-ui,sans-serif;z-index:2';
-  let done=false;const close=()=>{if(done)return;done=true;peekFS=null;removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fsc);o.remove();try{if(document.fullscreenElement)document.exitFullscreen()}catch(_){}};
+  let done=false,started=false,poll=null;const close=()=>{if(done)return;done=true;clearInterval(poll);if(started&&running)stopNow=true;peekFS=null;removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fsc);o.remove();try{if(document.fullscreenElement)document.exitFullscreen()}catch(_){}};
   const fsc=()=>{if(!document.fullscreenElement)close()};
   x.onclick=close;c.onclick=close;o.append(c,x);document.body.append(o);peekFS=c;try{c.getContext('2d').drawImage(cv,0,0,c.width,c.height)}catch(_){}addEventListener('resize',fit);
+  // sound + steady video: play the real preview (with music) instead of a silent mirror
+  if(!running&&photos.length){started=true;stopPeek();
+    if(step===2){const fb={textContent:''};playHere(true,fb)}else run(false);
+    setTimeout(()=>{poll=setInterval(()=>{if(!running)close()},400)},1500)}
   try{const r=o.requestFullscreen&&o.requestFullscreen();if(r&&r.then)r.then(()=>document.addEventListener('fullscreenchange',fsc)).catch(()=>{})}catch(_){}
 }
 function stopPeek(){peekId++;photos.forEach(p=>{if(p.video&&!running)p.video.pause()})}
@@ -1087,7 +1091,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261226-231346';
+const VER='20261226-232023';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1568,6 +1572,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 23:13</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 23:20</p>
 </body>
 </html>
