@@ -123,6 +123,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 <p><label><input type="checkbox" id="custom"> Meri timing (band ho to sirf photos ki 30 sec auto reel)</label></p>
 <canvas id="stage" width="1080" height="1920"></canvas>
 <button id="prev" disabled>▶ Preview</button>
+<button id="bigv" type="button">⛶ Bada dekho</button>
 <button id="make" class="main" disabled>Video banao</button>
 <p id="msg">Pehle photos chuno. Video banne mein utna hi time lagega jitni lambi video hai; screen band mat karna.</p>
 <video id="out" controls playsinline hidden></video>
@@ -511,7 +512,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261226-230205';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261226-231346';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -606,7 +607,7 @@ function peekFull(){
   const x=document.createElement('button');x.type='button';x.textContent='✕ Band';x.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.55);color:#fff;font:600 15px system-ui,sans-serif;z-index:2';
   let done=false;const close=()=>{if(done)return;done=true;peekFS=null;removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fsc);o.remove();try{if(document.fullscreenElement)document.exitFullscreen()}catch(_){}};
   const fsc=()=>{if(!document.fullscreenElement)close()};
-  x.onclick=close;c.onclick=close;o.append(c,x);document.body.append(o);peekFS=c;addEventListener('resize',fit);
+  x.onclick=close;c.onclick=close;o.append(c,x);document.body.append(o);peekFS=c;try{c.getContext('2d').drawImage(cv,0,0,c.width,c.height)}catch(_){}addEventListener('resize',fit);
   try{const r=o.requestFullscreen&&o.requestFullscreen();if(r&&r.then)r.then(()=>document.addEventListener('fullscreenchange',fsc)).catch(()=>{})}catch(_){}
 }
 function stopPeek(){peekId++;photos.forEach(p=>{if(p.video&&!running)p.video.pause()})}
@@ -1066,7 +1067,7 @@ async function run(record,here={}){
     await new Promise(done=>{let due=0;(function step(){const now=performance.now(),t=(now-start0-startShift)/1000;
       if(paused&&!stopNow){return requestAnimationFrame(step)}
       if(now<due-4&&t<DUR&&!hidden&&!stopNow)return requestAnimationFrame(step);due=Math.max(due+1000/30,now+1000/60);
-      if(t>=DUR||hidden||stopNow)return done();if(custom())sync(t);draw(t);const small=here.mirror&&document.querySelector('.peek');if(small)small.getContext('2d').drawImage(cv,0,0,270,480);$('msg').textContent=`${record?'Ban raha hai':'Preview'}… ${Math.floor(t)}/${Math.ceil(DUR)} sec`;requestAnimationFrame(step)})();});
+      if(t>=DUR||hidden||stopNow)return done();if(custom())sync(t);draw(t);const small=here.mirror&&document.querySelector('.peek');if(small)small.getContext('2d').drawImage(cv,0,0,270,480);if(peekFS)peekFS.getContext('2d').drawImage(cv,0,0,peekFS.width,peekFS.height);$('msg').textContent=`${record?'Ban raha hai':'Preview'}… ${Math.floor(t)}/${Math.ceil(DUR)} sec`;requestAnimationFrame(step)})();});
     if(rec){await new Promise(r=>{rec.onstop=r;rec.stop()});
       if(hidden)$('msg').textContent='Screen band/switch hui, video adhura raha. Dobara banao.';
       else{const type=rec.mimeType.split(';')[0]||'video/webm';
@@ -1078,6 +1079,7 @@ async function run(record,here={}){
   finally{document.removeEventListener('visibilitychange',onHide);try{if(wl)wl.release()}catch(_){}try{ac&&ac.resume()}catch(_){}if(src)src.stop();photos.forEach(p=>{if(p.video){p.video.pause();if(p.node)p.node.disconnect()}});if(bus)bus.disconnect();running=false;previewing=false;ready();if(here.onEnd)here.onEnd(failed)}
 }
 $('prev').onclick=()=>run(false);
+$('bigv').onclick=()=>peekFull();cv.onclick=()=>peekFull();cv.style.cursor='zoom-in';
 $('make').onclick=()=>run(true);
 $('fix').onclick=async()=>{if(running||!raw)return;running=true;ready();try{await finishFile()}finally{running=false;ready()}};
 $('save').onclick=()=>{if(!blob)return;
@@ -1085,7 +1087,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261226-230205';
+const VER='20261226-231346';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1566,6 +1568,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 23:02</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 26-12 23:13</p>
 </body>
 </html>
