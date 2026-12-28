@@ -124,6 +124,7 @@ button.add{border-style:dashed;padding:6px;font-size:14px}
 <canvas id="stage" width="1080" height="1920"></canvas>
 <button id="prev" disabled>▶ Preview</button>
 <button id="bigv" type="button">⛶ Bada dekho</button>
+<label style="display:block;margin:10px 0 0;font-weight:600">Video ki quality <select id="qual" style="padding:8px;border-radius:10px;font-size:15px"><option value="hd">HD (Instagram ke liye, badi file)</option><option value="small">Chhoti file (WhatsApp / CRM se bhejne ke liye)</option></select></label><div id="qualnote" style="font-size:13px;opacity:.7;margin-top:4px"></div>
 <button id="make" class="main" disabled>Video banao</button>
 <p id="msg">Pehle photos chuno. Video banne mein utna hi time lagega jitni lambi video hai; screen band mat karna.</p>
 <video id="out" controls playsinline hidden></video>
@@ -512,7 +513,7 @@ function bgSync(){
   if(!on||bgBusy||bgClip===p)return;
   box.textContent='';bgClip=p;bgReady=false;
   bgF=document.createElement('iframe');bgF.title='Background badlo';bgF.style.cssText='width:100%;height:420px;border:0;display:block';
-  bgF.src='bg.html?embed=1&v=20261228-082004';box.append(bgF)}
+  bgF.src='bg.html?embed=1&v=20261228-180305';box.append(bgF)}
 function bgTab(P,p){
   if(bgBusy){el(P,'p',bgClip===p?'Background ban raha hai… neeche dekhiye.':'Doosri clip ka background ban raha hai, khatam hone do.');return}
   if(p.bgOrig){el(P,'p','Is clip par naya background laga hai ✔');btn(P,'↩ Asli wapas lao',()=>bgUndo(p),'main')}
@@ -971,7 +972,7 @@ async function plainMp4(input,onProgress){
   const source=new M.Input({source:new M.BlobSource(input),formats:M.ALL_FORMATS});
   const canvas=mk(W,H),x=canvas.getContext('2d',{willReadFrequently:true});
   const conversion=await M.Conversion.init({input:source,output,
-    video:{codec:'avc',frameRate:30,forceTranscode:true,bitrate:14e6,keyFrameInterval:2,
+    video:{codec:'avc',frameRate:30,forceTranscode:true,bitrate:brate(),keyFrameInterval:2,
       process:sample=>{sample.draw(x,0,0,W,H);
         return new M.VideoSample(toI420(x.getImageData(0,0,W,H).data),{format:'I420',codedWidth:W,codedHeight:H,timestamp:sample.timestamp,duration:sample.duration,
           colorSpace:{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}})}}});
@@ -1061,7 +1062,7 @@ async function run(record,here={}){
       const stream=cv.captureStream(30);
       if(!$('mute').checked||orig||photos.some(p=>p.sfx))stream.addTrack(dest.stream.getAudioTracks()[0]);
       const type=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
-      rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:14e6});
+      rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:brate()});
       rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.start(1000);
     }
     if(!$('mute').checked){if(audioBuf){src=ac.createBufferSource();src.buffer=audioBuf;src.loop=true;src.connect(vol);
@@ -1086,7 +1087,9 @@ async function run(record,here={}){
   finally{document.removeEventListener('visibilitychange',onHide);try{if(wl)wl.release()}catch(_){}try{ac&&ac.resume()}catch(_){}if(src)src.stop();photos.forEach(p=>{if(p.video){p.video.pause();if(p.node)p.node.disconnect()}});if(bus)bus.disconnect();running=false;previewing=false;ready();if(here.onEnd)here.onEnd(failed)}
 }
 $('prev').onclick=()=>run(false);
-$('bigv').onclick=()=>peekFull();cv.onclick=()=>peekFull();cv.style.cursor='zoom-in';
+function brate(){const q=document.getElementById('qual');return q&&q.value==='small'?3.6e6:14e6}
+$('bigv').onclick=()=>peekFull();
+{const q=$('qual'),n=$('qualnote');const up=()=>{try{localStorage.setItem('hobQual',q.value)}catch(_){}n.textContent=q.value==='small'?'30 sec ki reel lagbhag 13 MB ki banegi (WhatsApp ki 16 MB seema ke andar).':'30 sec ki reel lagbhag 50 MB tak ho sakti hai. Instagram par upload karne ke liye.'};try{const v=localStorage.getItem('hobQual');if(v)q.value=v}catch(_){}q.onchange=up;up()}cv.onclick=()=>peekFull();cv.style.cursor='zoom-in';
 $('make').onclick=()=>run(true);
 $('fix').onclick=async()=>{if(running||!raw)return;running=true;ready();try{await finishFile()}finally{running=false;ready()}};
 $('save').onclick=()=>{if(!blob)return;
@@ -1094,7 +1097,7 @@ $('save').onclick=()=>{if(!blob)return;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('msg').textContent='Save ho gaya ✔ Downloads mein dekho.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // a new upload is picked up by itself; photos already chosen are never thrown away without asking
-const VER='20261228-082004';
+const VER='20261228-180305';
 async function checkUpdate(){
   let v;try{const res=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;v=(await res.text()).trim()}catch(_){return}
   if(!v||v===VER)return;
@@ -1620,6 +1623,6 @@ goStep(1);
 draw(0);
 if(document.fonts)Promise.all([document.fonts.load('600 44px HobName'),document.fonts.load('700 64px HobNum')]).then(()=>{if(!running)draw(0)}).catch(()=>{});
 </script>
-<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 28-12 08:20</p>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:6px 0 80px">Version 28-12 18:03</p>
 </body>
 </html>
